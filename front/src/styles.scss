@@ -1,0 +1,71 @@
+:root {
+  /* Colors */
+  --bg-color: #f3f4f6; /* Very light gray */
+  --surface-color: #ffffff;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  
+  /* Palette - Deep Blues */
+  --blue-900: #1e3a8a;
+  --blue-800: #1e40af;
+  --blue-600: #2563eb;
+  --blue-100: #dbeafe;
+  
+  /* Palette - Purples */
+  --purple-900: #4c1d95;
+  --purple-700: #6d28d9;
+  --purple-500: #8b5cf6;
+  --purple-100: #ede9fe;
+  
+  /* UI Elements */
+  --card-padding: 1.5rem;
+  --card-radius: 12px;
+  --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Fira Code', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Typography utilities */
+.mono {
+  font-family: var(--font-mono);
+}
+
+.text-blue {
+  color: var(--blue-800);
+}
+
+.text-purple {
+  color: var(--purple-700);
+}
+
+.bg-blue-light {
+  background-color: var(--blue-100);
+}
+
+.bg-purple-light {
+  background-color: var(--purple-100);
+}
+
+/* Card utility */
+.card {
+  background-color: var(--surface-color);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  box-shadow: var(--card-shadow);
+}

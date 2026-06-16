@@ -1,0 +1,56 @@
+{
+  "kpis": {
+    "currentBalance": 45230.50,
+    "burnRate": 2100.00,
+    "savingsGoal": 15000.00,
+    "nextPayment": {
+      "amount": 350.00,
+      "date": "2026-06-20",
+      "description": "Internet Bill"
+    }
+  },
+  "flowChart": {
+    "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+    "datasets": [
+      {
+        "label": "Income",
+        "data": [5000, 5200, 4800, 5500, 5100, 6000],
+        "borderColor": "#6d28d9",
+        "backgroundColor": "rgba(109, 40, 217, 0.1)"
+      },
+      {
+        "label": "Expenses",
+        "data": [3000, 3200, 2900, 3100, 3500, 3200],
+        "borderColor": "#1e40af",
+        "backgroundColor": "rgba(30, 64, 175, 0.1)"
+      }
+    ]
+  },
+  "categoryChart": {
+    "labels": ["Housing", "Food", "Transport", "Entertainment", "Savings"],
+    "datasets": [
+      {
+        "data": [1500, 600, 300, 400, 1000],
+        "backgroundColor": [
+          "#1e40af",
+          "#3b82f6",
+          "#60a5fa",
+          "#8b5cf6",
+          "#6d28d9"
+        ]
+      }
+    ]
+  },
+  "leaks": [
+    { "id": 1, "description": "Coffee Shops", "amount": 120.50 },
+    { "id": 2, "description": "Subscriptions", "amount": 85.00 },
+    { "id": 3, "description": "Impulse Buys", "amount": 210.00 }
+  ],
+  "recentMovements": [
+    { "id": 101, "date": "2026-06-15", "description": "Salary", "amount": 3000.00, "type": "income" },
+    { "id": 102, "date": "2026-06-14", "description": "Grocery Store", "amount": -150.75, "type": "expense" },
+    { "id": 103, "date": "2026-06-12", "description": "Electric Bill", "amount": -95.00, "type": "expense" },
+    { "id": 104, "date": "2026-06-10", "description": "Freelance Client", "amount": 800.00, "type": "income" },
+    { "id": 105, "date": "2026-06-08", "description": "Restaurant", "amount": -65.20, "type": "expense" }
+  ]
+}

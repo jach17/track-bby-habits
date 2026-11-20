@@ -10,6 +10,7 @@ export interface StartSpanActivityInput {
   option?: string | null;
 }
 
+/** Marca el inicio (hora actual) de una actividad con inicio y fin. Queda "en curso" hasta finalizarla. */
 export class StartSpanActivityUseCase {
   constructor(
     private readonly types: ActivityTypeRepository,

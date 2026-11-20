@@ -8,14 +8,14 @@ import { ActivityTypeRepository } from '../../domain/repositories/activity-type.
 import { Clock } from '../../domain/services/clock';
 import { IdGenerator } from '../../domain/services/id-generator';
 import { CreateActivityTypeUseCase } from '../../domain/usecases/create-activity-type.usecase';
-import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
+import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
+import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
 import { ImportActivitiesUseCase } from '../../domain/usecases/import-activities.usecase';
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
-import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
 import { withLogging } from '../interceptors/logging-repository.proxy';
 import { DEFAULT_ACTIVITY_TYPES } from '../seed/default-activity-types';

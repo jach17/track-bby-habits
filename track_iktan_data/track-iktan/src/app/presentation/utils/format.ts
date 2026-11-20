@@ -26,3 +26,14 @@ export function formatDuration(ms: number): string {
 export function toLocalInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+/** Etiqueta de encabezado de día: "Hoy · 20/11/2026", "Ayer · ..." o solo la fecha. */
+export function formatDayHeader(date: Date, now = new Date()): string {
+  const full = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  const rel = formatDay(date, now);
+  return rel === full ? full : `${rel} · ${full}`;
+}
+
+export function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}

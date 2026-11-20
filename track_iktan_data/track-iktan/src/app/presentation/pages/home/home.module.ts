@@ -4,7 +4,6 @@ import { RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular/lazy';
 
 import { ActivityCardComponent } from '../../components/activity-card/activity-card.component';
-import { ElapsedTimerComponent } from '../../components/elapsed-timer/elapsed-timer.component';
 import { HistoryItemComponent } from '../../components/history-item/history-item.component';
 import { PastActivityComponent } from '../past-activity/past-activity.component';
 import { NewActivityComponent } from '../new-activity/new-activity.component';
@@ -18,7 +17,6 @@ import { HomePage } from './home.page';
     PastActivityComponent,
     ActivityCardComponent,
     HistoryItemComponent,
-    ElapsedTimerComponent,
   ],
 })
 export class HomePageModule {}

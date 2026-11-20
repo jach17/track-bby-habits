@@ -3,6 +3,7 @@ import { DomainError } from '../errors/domain-error';
 import { ActivityEntryRepository } from '../repositories/activity-entry.repository';
 import { Clock } from '../services/clock';
 
+/** Cierra la actividad en curso con la hora actual; la duración resulta de fin − inicio. */
 export class EndSpanActivityUseCase {
   constructor(
     private readonly entries: ActivityEntryRepository,

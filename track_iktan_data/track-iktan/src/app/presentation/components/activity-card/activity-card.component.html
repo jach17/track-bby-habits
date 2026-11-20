@@ -19,16 +19,16 @@
     } @else {
       @if (openEntry) {
         <p class="running">
-          En curso desde las {{ startedAt() }} ·
-          <strong><app-elapsed-timer [start]="openEntry.start" /></strong>
+          @if (openEntry.option) { <strong>{{ openEntry.option }}</strong> · }
+          Iniciada a las <strong>{{ startedAt() }}</strong>
         </p>
-        <ion-button expand="block" color="danger" (click)="finish.emit()">Finalizar</ion-button>
+        <ion-button expand="block" color="tertiary" (click)="finish.emit()">Finalizar</ion-button>
       } @else if (type.options.length === 0) {
-        <ion-button expand="block" color="success" (click)="start.emit(null)">Iniciar</ion-button>
+        <ion-button expand="block" color="secondary" (click)="start.emit(null)">Registrar inicio</ion-button>
       } @else {
         <div class="actions">
           @for (option of type.options; track option) {
-            <ion-button color="success" (click)="start.emit(option)">Iniciar: {{ option }}</ion-button>
+            <ion-button color="secondary" (click)="start.emit(option)">Iniciar: {{ option }}</ion-button>
           }
         </div>
       }

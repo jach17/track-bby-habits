@@ -1,12 +1,12 @@
 import { DomainError } from '../errors/domain-error';
 import { FEEDING, FixedClock, InMemoryEntryRepository, InMemoryTypeRepository, NAP, SequenceIds } from '../../testing/fakes';
 import { CreateActivityTypeUseCase } from './create-activity-type.usecase';
-import { EndSpanActivityUseCase } from './end-span-activity.usecase';
 import { GetHistoryUseCase } from './get-history.usecase';
 import { ImportActivitiesUseCase } from './import-activities.usecase';
 import { InitializeActivityTypesUseCase } from './initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from './log-instant-activity.usecase';
 import { LogPastActivityUseCase } from './log-past-activity.usecase';
+import { EndSpanActivityUseCase } from './end-span-activity.usecase';
 import { StartSpanActivityUseCase } from './start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from './update-entry-time.usecase';
 
@@ -36,7 +36,7 @@ describe('LogInstantActivityUseCase', () => {
 });
 
 describe('Span activities', () => {
-  it('inicia con end=null y finaliza con la hora actual', async () => {
+  it('inicia con end=null y finaliza con la hora actual (duración = fin − inicio)', async () => {
     const { types, entries, clock, ids } = setup();
     await new StartSpanActivityUseCase(types, entries, clock, ids).execute({ typeId: 'nap' });
     expect(entries.items[0].end).toBeNull();
@@ -44,18 +44,15 @@ describe('Span activities', () => {
     clock.current = new Date('2026-01-01T13:30:00');
     const closed = await new EndSpanActivityUseCase(entries, clock).execute('nap');
     expect(closed.end).toEqual(clock.current);
+    expect(closed.end!.getTime() - closed.start.getTime()).toBe(90 * 60_000);
   });
 
-  it('no permite dos spans abiertos del mismo tipo', async () => {
+  it('no permite dos en curso del mismo tipo ni finalizar sin iniciar', async () => {
     const { types, entries, clock, ids } = setup();
     const start = new StartSpanActivityUseCase(types, entries, clock, ids);
+    await expect(new EndSpanActivityUseCase(entries, clock).execute('nap')).rejects.toBeInstanceOf(DomainError);
     await start.execute({ typeId: 'nap' });
     await expect(start.execute({ typeId: 'nap' })).rejects.toBeInstanceOf(DomainError);
-  });
-
-  it('no permite finalizar si no hay uno en curso', async () => {
-    const { entries, clock } = setup();
-    await expect(new EndSpanActivityUseCase(entries, clock).execute('nap')).rejects.toBeInstanceOf(DomainError);
   });
 });
 
@@ -76,15 +73,13 @@ describe('CreateActivityTypeUseCase', () => {
 });
 
 describe('UpdateEntryTimeUseCase', () => {
-  it('conserva la duración de un span al mover el inicio', async () => {
+  it('conserva la duración de una siesta al mover el inicio', async () => {
     const { types, entries, clock, ids } = setup();
-    await new StartSpanActivityUseCase(types, entries, clock, ids).execute({ typeId: 'nap' });
-    clock.current = new Date('2026-01-01T13:00:00');
-    await new EndSpanActivityUseCase(entries, clock).execute('nap');
-
-    const id = entries.items[0].id;
-    const updated = await new UpdateEntryTimeUseCase(entries, clock).execute({ id, start: new Date('2026-01-01T10:00:00') });
-    expect(updated.end).toEqual(new Date('2026-01-01T11:00:00'));
+    const e = await new LogPastActivityUseCase(types, entries, clock, ids).execute({
+      typeId: 'nap', start: new Date('2026-01-01T10:00:00'), end: new Date('2026-01-01T11:00:00'),
+    });
+    const updated = await new UpdateEntryTimeUseCase(entries, clock).execute({ id: e.id, start: new Date('2026-01-01T08:00:00') });
+    expect(updated.end).toEqual(new Date('2026-01-01T09:00:00'));
   });
 
   it('rechaza horas futuras', async () => {

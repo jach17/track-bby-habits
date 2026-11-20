@@ -13,10 +13,10 @@ import { formatTime } from '../../utils/format';
 })
 export class ActivityCardComponent {
   @Input({ required: true }) type!: ActivityType;
-  /** Registro en curso (solo para tipos span). */
+  /** Registro en curso (solo tipos con inicio y fin). */
   @Input() openEntry: ActivityEntry | null = null;
 
-  /** Tipo instant: el usuario eligió una opción (o null si no tiene opciones). */
+  /** Tipo instant: opción elegida (o null si no tiene opciones). */
   @Output() log = new EventEmitter<string | null>();
   /** Tipo span: iniciar (con opción o null). */
   @Output() start = new EventEmitter<string | null>();

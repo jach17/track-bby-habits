@@ -4,20 +4,31 @@ import { ActivityEntry } from '../../domain/models/activity-entry.model';
 import { ActivityMode, ActivityType } from '../../domain/models/activity-type.model';
 import { DomainError } from '../../domain/errors/domain-error';
 import { CreateActivityTypeUseCase } from '../../domain/usecases/create-activity-type.usecase';
-import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
+import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
+import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
 import { ImportActivitiesUseCase, ImportResult } from '../../domain/usecases/import-activities.usecase';
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
-import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
 
 export interface HistoryRow {
   entry: ActivityEntry;
   type: ActivityType;
 }
+
+/** Registros de un mismo día calendario (hora local), del más reciente al más antiguo. */
+export interface DayGroup {
+  /** AAAA-MM-DD en hora local. */
+  key: string;
+  date: Date;
+  rows: HistoryRow[];
+}
+
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
  * Único punto de contacto de la UI con el dominio: orquesta casos de uso y
@@ -28,9 +39,9 @@ export class ActivitiesStore {
   private readonly initialize = inject(InitializeActivityTypesUseCase);
   private readonly logInstantUc = inject(LogInstantActivityUseCase);
   private readonly importUc = inject(ImportActivitiesUseCase);
-  private readonly logPastUc = inject(LogPastActivityUseCase);
   private readonly startSpanUc = inject(StartSpanActivityUseCase);
   private readonly endSpanUc = inject(EndSpanActivityUseCase);
+  private readonly logPastUc = inject(LogPastActivityUseCase);
   private readonly createTypeUc = inject(CreateActivityTypeUseCase);
   private readonly getHistoryUc = inject(GetHistoryUseCase);
   private readonly updateTimeUc = inject(UpdateEntryTimeUseCase);
@@ -42,19 +53,33 @@ export class ActivitiesStore {
   /** Último mensaje de error para mostrar al usuario; la UI lo limpia con clearError(). */
   readonly error = signal<string | null>(null);
 
-  /** typeId -> registro span en curso */
+  /** typeId -> registro en curso (iniciado y aún sin finalizar). No aparece en el historial. */
   readonly openSpans = computed(() => {
     const map = new Map<string, ActivityEntry>();
     for (const e of this.entries()) if (e.end === null) map.set(e.typeId, e);
     return map;
   });
 
+  /** Solo registros completos: una actividad se agrega al historial al finalizar. */
   readonly history = computed<HistoryRow[]>(() => {
     const byId = new Map(this.types().map((t) => [t.id, t]));
     return this.entries().flatMap((entry) => {
+      if (entry.end === null) return [];
       const type = byId.get(entry.typeId);
       return type ? [{ entry, type }] : [];
     });
+  });
+
+  /** Historial agrupado por día de inicio; el orden ya viene de más reciente a más antiguo. */
+  readonly historyByDay = computed<DayGroup[]>(() => {
+    const groups: DayGroup[] = [];
+    for (const row of this.history()) {
+      const key = dayKey(row.entry.start);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) last.rows.push(row);
+      else groups.push({ key, date: row.entry.start, rows: [row] });
+    }
+    return groups;
   });
 
   async init(): Promise<void> {
@@ -80,16 +105,6 @@ export class ActivitiesStore {
     });
   }
 
-  /** Devuelve el resumen, o null si el archivo era inválido (el error queda en `error`). */
-  async importActivities(jsonText: string): Promise<ImportResult | null> {
-    let result: ImportResult | null = null;
-    await this.run(async () => {
-      result = await this.importUc.execute(jsonText);
-      await this.refreshEntries();
-    });
-    return result;
-  }
-
   startSpan(typeId: string, option: string | null = null): Promise<boolean> {
     return this.run(async () => {
       await this.startSpanUc.execute({ typeId, option });
@@ -102,6 +117,16 @@ export class ActivitiesStore {
       await this.endSpanUc.execute(typeId);
       await this.refreshEntries();
     });
+  }
+
+  /** Devuelve el resumen, o null si el archivo era inválido (el error queda en `error`). */
+  async importActivities(jsonText: string): Promise<ImportResult | null> {
+    let result: ImportResult | null = null;
+    await this.run(async () => {
+      result = await this.importUc.execute(jsonText);
+      await this.refreshEntries();
+    });
+    return result;
   }
 
   createType(input: { name: string; mode: ActivityMode; icon: string; options: string[] }): Promise<boolean> {

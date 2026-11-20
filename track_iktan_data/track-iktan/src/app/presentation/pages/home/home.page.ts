@@ -2,7 +2,7 @@ import { Component, effect, inject, OnInit } from '@angular/core';
 import { AlertController, ModalController, ToastController } from '@ionic/angular/lazy';
 
 import { ActivitiesStore, HistoryRow } from '../../state/activities.store';
-import { toLocalInputValue } from '../../utils/format';
+import { formatDayHeader, toLocalInputValue } from '../../utils/format';
 import { PastActivityComponent, PastActivityResult } from '../past-activity/past-activity.component';
 import { NewActivityComponent, NewActivityResult } from '../new-activity/new-activity.component';
 
@@ -24,6 +24,8 @@ export class HomePage implements OnInit {
       if (message) void this.showError(message);
     });
   }
+
+  readonly dayHeader = (d: Date) => formatDayHeader(d);
 
   ngOnInit(): void {
     void this.store.init();

@@ -3,6 +3,7 @@ import { AlertController, ModalController, ToastController } from '@ionic/angula
 
 import { ActivitiesStore, HistoryRow } from '../../state/activities.store';
 import { toLocalInputValue } from '../../utils/format';
+import { PastActivityComponent, PastActivityResult } from '../past-activity/past-activity.component';
 import { NewActivityComponent, NewActivityResult } from '../new-activity/new-activity.component';
 
 @Component({
@@ -33,6 +34,16 @@ export class HomePage implements OnInit {
     await modal.present();
     const { data, role } = await modal.onWillDismiss<NewActivityResult>();
     if (role === 'confirm' && data) await this.store.createType(data);
+  }
+
+  async openPastActivity(): Promise<void> {
+    const modal = await this.modalCtrl.create({
+      component: PastActivityComponent,
+      componentProps: { types: this.store.types() },
+    });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss<PastActivityResult>();
+    if (role === 'confirm' && data) await this.store.logPast(data);
   }
 
   async editTime(row: HistoryRow): Promise<void> {

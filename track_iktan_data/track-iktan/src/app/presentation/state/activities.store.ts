@@ -9,6 +9,7 @@ import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
+import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
 
@@ -25,6 +26,7 @@ export interface HistoryRow {
 export class ActivitiesStore {
   private readonly initialize = inject(InitializeActivityTypesUseCase);
   private readonly logInstantUc = inject(LogInstantActivityUseCase);
+  private readonly logPastUc = inject(LogPastActivityUseCase);
   private readonly startSpanUc = inject(StartSpanActivityUseCase);
   private readonly endSpanUc = inject(EndSpanActivityUseCase);
   private readonly createTypeUc = inject(CreateActivityTypeUseCase);
@@ -65,6 +67,13 @@ export class ActivitiesStore {
   logInstant(typeId: string, option: string | null): Promise<boolean> {
     return this.run(async () => {
       await this.logInstantUc.execute({ typeId, option });
+      await this.refreshEntries();
+    });
+  }
+
+  logPast(input: { typeId: string; option: string | null; start: Date; end: Date | null }): Promise<boolean> {
+    return this.run(async () => {
+      await this.logPastUc.execute(input);
       await this.refreshEntries();
     });
   }

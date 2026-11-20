@@ -5,6 +5,7 @@ import { EndSpanActivityUseCase } from './end-span-activity.usecase';
 import { GetHistoryUseCase } from './get-history.usecase';
 import { InitializeActivityTypesUseCase } from './initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from './log-instant-activity.usecase';
+import { LogPastActivityUseCase } from './log-past-activity.usecase';
 import { StartSpanActivityUseCase } from './start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from './update-entry-time.usecase';
 
@@ -108,5 +109,33 @@ describe('GetHistoryUseCase / InitializeActivityTypesUseCase', () => {
     expect((await new InitializeActivityTypesUseCase(empty, [FEEDING]).execute()).length).toBe(1);
     const filled = new InMemoryTypeRepository([NAP]);
     expect((await new InitializeActivityTypesUseCase(filled, [FEEDING]).execute())[0].id).toBe('nap');
+  });
+});
+
+describe('LogPastActivityUseCase', () => {
+  it('registra un instant pasado con end = start', async () => {
+    const { types, entries, clock, ids } = setup();
+    const start = new Date('2025-12-30T08:00:00');
+    const e = await new LogPastActivityUseCase(types, entries, clock, ids).execute({ typeId: 'feeding', option: 'Pecho', start });
+    expect(e.start).toEqual(start);
+    expect(e.end).toEqual(start);
+  });
+
+  it('registra una siesta pasada ya cerrada', async () => {
+    const { types, entries, clock, ids } = setup();
+    const e = await new LogPastActivityUseCase(types, entries, clock, ids).execute({
+      typeId: 'nap', start: new Date('2025-12-30T13:00:00'), end: new Date('2025-12-30T14:30:00'),
+    });
+    expect(e.end).not.toBeNull();
+  });
+
+  it('valida futuro, fin faltante/anterior y opción', async () => {
+    const { types, entries, clock, ids } = setup();
+    const uc = new LogPastActivityUseCase(types, entries, clock, ids);
+    const past = new Date('2025-12-30T10:00:00');
+    await expect(uc.execute({ typeId: 'feeding', option: 'Pecho', start: new Date('2026-02-01T00:00:00') })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ typeId: 'nap', start: past })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ typeId: 'nap', start: past, end: new Date('2025-12-30T09:00:00') })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ typeId: 'feeding', start: past })).rejects.toBeInstanceOf(DomainError);
   });
 });

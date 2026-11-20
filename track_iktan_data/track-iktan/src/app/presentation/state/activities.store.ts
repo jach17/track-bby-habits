@@ -9,6 +9,7 @@ import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
+import { ImportActivitiesUseCase, ImportResult } from '../../domain/usecases/import-activities.usecase';
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
@@ -26,6 +27,7 @@ export interface HistoryRow {
 export class ActivitiesStore {
   private readonly initialize = inject(InitializeActivityTypesUseCase);
   private readonly logInstantUc = inject(LogInstantActivityUseCase);
+  private readonly importUc = inject(ImportActivitiesUseCase);
   private readonly logPastUc = inject(LogPastActivityUseCase);
   private readonly startSpanUc = inject(StartSpanActivityUseCase);
   private readonly endSpanUc = inject(EndSpanActivityUseCase);
@@ -76,6 +78,16 @@ export class ActivitiesStore {
       await this.logPastUc.execute(input);
       await this.refreshEntries();
     });
+  }
+
+  /** Devuelve el resumen, o null si el archivo era inválido (el error queda en `error`). */
+  async importActivities(jsonText: string): Promise<ImportResult | null> {
+    let result: ImportResult | null = null;
+    await this.run(async () => {
+      result = await this.importUc.execute(jsonText);
+      await this.refreshEntries();
+    });
+    return result;
   }
 
   startSpan(typeId: string, option: string | null = null): Promise<boolean> {

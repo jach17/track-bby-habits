@@ -12,6 +12,7 @@ import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
+import { ImportActivitiesUseCase } from '../../domain/usecases/import-activities.usecase';
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
@@ -65,6 +66,15 @@ export const APP_PROVIDERS: Provider[] = [
         inject(ActivityEntryRepository),
         inject(Clock),
         inject(IdGenerator),
+      ),
+  },
+  {
+    provide: ImportActivitiesUseCase,
+    useFactory: () =>
+      new ImportActivitiesUseCase(
+        inject(ActivityTypeRepository),
+        inject(ActivityEntryRepository),
+        inject(LogPastActivityUseCase),
       ),
   },
   {

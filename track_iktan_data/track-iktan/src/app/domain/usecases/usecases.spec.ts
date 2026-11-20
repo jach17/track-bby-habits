@@ -3,6 +3,7 @@ import { FEEDING, FixedClock, InMemoryEntryRepository, InMemoryTypeRepository, N
 import { CreateActivityTypeUseCase } from './create-activity-type.usecase';
 import { EndSpanActivityUseCase } from './end-span-activity.usecase';
 import { GetHistoryUseCase } from './get-history.usecase';
+import { ImportActivitiesUseCase } from './import-activities.usecase';
 import { InitializeActivityTypesUseCase } from './initialize-activity-types.usecase';
 import { LogInstantActivityUseCase } from './log-instant-activity.usecase';
 import { LogPastActivityUseCase } from './log-past-activity.usecase';
@@ -137,5 +138,47 @@ describe('LogPastActivityUseCase', () => {
     await expect(uc.execute({ typeId: 'nap', start: past })).rejects.toBeInstanceOf(DomainError);
     await expect(uc.execute({ typeId: 'nap', start: past, end: new Date('2025-12-30T09:00:00') })).rejects.toBeInstanceOf(DomainError);
     await expect(uc.execute({ typeId: 'feeding', start: past })).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
+describe('ImportActivitiesUseCase', () => {
+  function build() {
+    const { types, entries, clock, ids } = setup();
+    const logPast = new LogPastActivityUseCase(types, entries, clock, ids);
+    return { entries, uc: new ImportActivitiesUseCase(types, entries, logPast) };
+  }
+
+  it('importa filas válidas, ignora mayúsculas en tipo/opción y reporta las inválidas', async () => {
+    const { entries, uc } = build();
+    const json = JSON.stringify({
+      activities: [
+        { type: 'alimento', option: 'pecho', start: '2025-12-30T08:00' },
+        { type: 'Siesta', start: '2025-12-30T13:00', end: '2025-12-30T14:00' },
+        { type: 'Inexistente', start: '2025-12-30T13:00' },
+        { type: 'Siesta', start: '2025-12-30T15:00' },
+        { type: 'Alimento', option: 'Pecho', start: '30/12/2025' },
+      ],
+    });
+    const r = await uc.execute(json);
+    expect(r.imported).toBe(2);
+    expect(r.errors.map((e) => e.row)).toEqual([3, 4, 5]);
+    expect(entries.items.find((e) => e.typeId === 'feeding')?.option).toBe('Pecho');
+  });
+
+  it('no duplica al re-importar el mismo archivo', async () => {
+    const { entries, uc } = build();
+    const json = JSON.stringify([{ type: 'Alimento', option: 'Pecho', start: '2025-12-30T08:00' }]);
+    await uc.execute(json);
+    const second = await uc.execute(json);
+    expect(second.duplicates).toBe(1);
+    expect(second.imported).toBe(0);
+    expect(entries.items.length).toBe(1);
+  });
+
+  it('rechaza JSON inválido o sin lista', async () => {
+    const { uc } = build();
+    await expect(uc.execute('{no json')).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute('{"foo":1}')).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute('[]')).rejects.toBeInstanceOf(DomainError);
   });
 });

@@ -36,6 +36,31 @@ export class HomePage implements OnInit {
     if (role === 'confirm' && data) await this.store.createType(data);
   }
 
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // permite volver a elegir el mismo archivo
+    if (!file) return;
+
+    const result = await this.store.importActivities(await file.text());
+    if (!result) return;
+
+    const lines = [
+      `Importadas: ${result.imported}`,
+      `Duplicadas omitidas: ${result.duplicates}`,
+      `Con error: ${result.errors.length}`,
+      ...result.errors.slice(0, 5).map((e) => `• Fila ${e.row}: ${e.message}`),
+    ];
+    if (result.errors.length > 5) lines.push(`… y ${result.errors.length - 5} más`);
+
+    const alert = await this.alertCtrl.create({
+      header: 'Importación',
+      message: lines.join('<br>'),
+      buttons: ['OK'],
+    });
+    await alert.present();
+  }
+
   async openPastActivity(): Promise<void> {
     const modal = await this.modalCtrl.create({
       component: PastActivityComponent,

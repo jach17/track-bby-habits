@@ -1,0 +1,40 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Seguimiento</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @for (type of store.types(); track type.id) {
+    <app-activity-card
+      [type]="type"
+      [openEntry]="store.openSpans().get(type.id) ?? null"
+      (log)="store.logInstant(type.id, $event)"
+      (start)="store.startSpan(type.id, $event)"
+      (finish)="store.endSpan(type.id)"
+    />
+  }
+
+  <ion-list-header><ion-label>Historial</ion-label></ion-list-header>
+
+  @if (!store.loading() && store.history().length === 0) {
+    <p class="empty">Aún no hay registros. Usa las tarjetas de arriba.</p>
+  }
+
+  <ion-list>
+    @for (row of store.history(); track row.entry.id) {
+      <app-history-item
+        [entry]="row.entry"
+        [type]="row.type"
+        (editTime)="editTime(row)"
+        (remove)="store.deleteEntry(row.entry.id)"
+      />
+    }
+  </ion-list>
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="openNewActivity()" aria-label="Nueva actividad">
+      <ion-icon name="add" />
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

@@ -1,0 +1,37 @@
+<ion-card>
+  <ion-card-header>
+    <ion-card-title>
+      <span class="icon">{{ type.icon }}</span> {{ type.name }}
+    </ion-card-title>
+  </ion-card-header>
+
+  <ion-card-content>
+    @if (type.mode === 'instant') {
+      <div class="actions">
+        @if (type.options.length === 0) {
+          <ion-button expand="block" (click)="log.emit(null)">Registrar ahora</ion-button>
+        } @else {
+          @for (option of type.options; track option) {
+            <ion-button (click)="log.emit(option)">{{ option }}</ion-button>
+          }
+        }
+      </div>
+    } @else {
+      @if (openEntry) {
+        <p class="running">
+          En curso desde las {{ startedAt() }} ·
+          <strong><app-elapsed-timer [start]="openEntry.start" /></strong>
+        </p>
+        <ion-button expand="block" color="danger" (click)="finish.emit()">Finalizar</ion-button>
+      } @else if (type.options.length === 0) {
+        <ion-button expand="block" color="success" (click)="start.emit(null)">Iniciar</ion-button>
+      } @else {
+        <div class="actions">
+          @for (option of type.options; track option) {
+            <ion-button color="success" (click)="start.emit(option)">Iniciar: {{ option }}</ion-button>
+          }
+        </div>
+      }
+    }
+  </ion-card-content>
+</ion-card>

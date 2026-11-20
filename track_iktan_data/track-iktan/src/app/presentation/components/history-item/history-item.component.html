@@ -1,0 +1,18 @@
+<ion-item-sliding>
+  <ion-item button detail="false" (click)="editTime.emit()">
+    <span slot="start" class="emoji">{{ type.icon }}</span>
+    <ion-label>
+      <h2>{{ title }}</h2>
+      <p>{{ when }}</p>
+    </ion-label>
+    @if (duration) {
+      <ion-note slot="end">{{ duration }}</ion-note>
+    }
+    @if (inProgress) {
+      <ion-badge slot="end" color="success">En curso</ion-badge>
+    }
+  </ion-item>
+  <ion-item-options side="end">
+    <ion-item-option color="danger" (click)="remove.emit()">Eliminar</ion-item-option>
+  </ion-item-options>
+</ion-item-sliding>

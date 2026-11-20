@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">track-iktan</string>
+    <string name="title_activity_main">track-iktan</string>
+    <string name="package_name">com.devsolutions.trackiktan</string>
+    <string name="custom_url_scheme">com.devsolutions.trackiktan</string>
+</resources>

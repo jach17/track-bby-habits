@@ -4,4 +4,8 @@
     <string name="title_activity_main">track-iktan</string>
     <string name="package_name">com.devsolutions.trackiktan</string>
     <string name="custom_url_scheme">com.devsolutions.trackiktan</string>
+    <string name="widget_title">Registro rápido</string>
+    <string name="widget_description">Registra alimento, pañal y siestas sin abrir la app</string>
+    <string name="widget_empty">Abre la app una vez para cargar tus actividades</string>
+    <string name="widget_reminders_title">⏰ Recordatorios · toca uno para marcarlo hecho</string>
 </resources>

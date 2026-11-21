@@ -6,4 +6,6 @@ export abstract class ActivityEntryRepository {
   abstract add(entry: ActivityEntry): Promise<void>;
   abstract update(entry: ActivityEntry): Promise<void>;
   abstract remove(id: string): Promise<void>;
+  /** Reemplaza toda la colección (migraciones). */
+  abstract replaceAll(entries: ActivityEntry[]): Promise<void>;
 }

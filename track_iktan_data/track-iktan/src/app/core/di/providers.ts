@@ -3,10 +3,24 @@ import { inject, Provider } from '@angular/core';
 import { PreferencesDatasource } from '../../data/datasources/preferences.datasource';
 import { PreferencesActivityEntryRepository } from '../../data/repositories/preferences-activity-entry.repository';
 import { PreferencesActivityTypeRepository } from '../../data/repositories/preferences-activity-type.repository';
+import { PreferencesSchemaVersionRepository } from '../../data/repositories/preferences-schema-version.repository';
+import { SchemaVersionRepository } from '../../domain/repositories/schema-version.repository';
+import { MigrateCategoriesUseCase } from '../../domain/usecases/migrate-categories.usecase';
 import { ActivityEntryRepository } from '../../domain/repositories/activity-entry.repository';
 import { ActivityTypeRepository } from '../../domain/repositories/activity-type.repository';
+import { FileExporter } from '../../domain/services/file-exporter';
+import { ExportHistoryCsvUseCase } from '../../domain/usecases/export-history-csv.usecase';
+import { UpdateActivityTypeUseCase } from '../../domain/usecases/update-activity-type.usecase';
+import { PreferencesReminderRepository } from '../../data/repositories/preferences-reminder.repository';
+import { ReminderRepository } from '../../domain/repositories/reminder.repository';
+import { ReminderScheduler } from '../../domain/services/reminder-scheduler';
+import {
+  CreateReminderUseCase, DeleteReminderUseCase, GetRemindersUseCase, MarkReminderDoneUseCase, UpdateReminderUseCase,
+} from '../../domain/usecases/reminders.usecases';
 import { Clock } from '../../domain/services/clock';
 import { IdGenerator } from '../../domain/services/id-generator';
+import { WidgetSync } from '../../domain/services/widget-sync';
+import { AddTypeOptionUseCase } from '../../domain/usecases/add-type-option.usecase';
 import { CreateActivityTypeUseCase } from '../../domain/usecases/create-activity-type.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
@@ -19,6 +33,9 @@ import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-act
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
 import { withLogging } from '../interceptors/logging-repository.proxy';
 import { DEFAULT_ACTIVITY_TYPES } from '../seed/default-activity-types';
+import { CapacitorWidgetSync } from '../services/capacitor-widget-sync.service';
+import { CapacitorFileExporter } from '../services/capacitor-file-exporter.service';
+import { CapacitorReminderScheduler } from '../services/capacitor-reminder-scheduler.service';
 import { SystemClock } from '../services/system-clock.service';
 import { UuidGenerator } from '../services/uuid-generator.service';
 
@@ -30,6 +47,9 @@ export const APP_PROVIDERS: Provider[] = [
   // Servicios
   { provide: Clock, useFactory: () => new SystemClock() },
   { provide: IdGenerator, useFactory: () => new UuidGenerator() },
+  { provide: WidgetSync, useFactory: () => new CapacitorWidgetSync() },
+  { provide: ReminderScheduler, useFactory: () => new CapacitorReminderScheduler() },
+  { provide: FileExporter, useFactory: () => new CapacitorFileExporter() },
 
   // Repositorios (puerto -> implementación)
   {
@@ -43,7 +63,36 @@ export const APP_PROVIDERS: Provider[] = [
       withLogging(new PreferencesActivityEntryRepository(inject(PreferencesDatasource)), 'ActivityEntryRepo'),
   },
 
+  {
+    provide: ReminderRepository,
+    useFactory: () => withLogging(new PreferencesReminderRepository(inject(PreferencesDatasource)), 'ReminderRepo'),
+  },
+  {
+    provide: SchemaVersionRepository,
+    useFactory: () => new PreferencesSchemaVersionRepository(inject(PreferencesDatasource)),
+  },
+
   // Casos de uso
+  {
+    provide: CreateReminderUseCase,
+    useFactory: () => new CreateReminderUseCase(inject(ReminderRepository), inject(Clock), inject(IdGenerator)),
+  },
+  { provide: UpdateReminderUseCase, useFactory: () => new UpdateReminderUseCase(inject(ReminderRepository)) },
+  {
+    provide: MarkReminderDoneUseCase,
+    useFactory: () => new MarkReminderDoneUseCase(inject(ReminderRepository), inject(Clock)),
+  },
+  { provide: DeleteReminderUseCase, useFactory: () => new DeleteReminderUseCase(inject(ReminderRepository)) },
+  { provide: GetRemindersUseCase, useFactory: () => new GetRemindersUseCase(inject(ReminderRepository)) },
+  {
+    provide: MigrateCategoriesUseCase,
+    useFactory: () =>
+      new MigrateCategoriesUseCase(
+        inject(ActivityTypeRepository),
+        inject(ActivityEntryRepository),
+        inject(SchemaVersionRepository),
+      ),
+  },
   {
     provide: InitializeActivityTypesUseCase,
     useFactory: () => new InitializeActivityTypesUseCase(inject(ActivityTypeRepository), DEFAULT_ACTIVITY_TYPES),
@@ -74,7 +123,8 @@ export const APP_PROVIDERS: Provider[] = [
       new ImportActivitiesUseCase(
         inject(ActivityTypeRepository),
         inject(ActivityEntryRepository),
-        inject(LogPastActivityUseCase),
+        inject(Clock),
+        inject(IdGenerator),
       ),
   },
   {
@@ -91,6 +141,21 @@ export const APP_PROVIDERS: Provider[] = [
     provide: EndSpanActivityUseCase,
     useFactory: () => new EndSpanActivityUseCase(inject(ActivityEntryRepository), inject(Clock)),
   },
+  {
+    provide: UpdateActivityTypeUseCase,
+    useFactory: () => new UpdateActivityTypeUseCase(inject(ActivityTypeRepository), inject(ActivityEntryRepository)),
+  },
+  {
+    provide: ExportHistoryCsvUseCase,
+    useFactory: () =>
+      new ExportHistoryCsvUseCase(
+        inject(ActivityTypeRepository),
+        inject(ActivityEntryRepository),
+        inject(FileExporter),
+        inject(Clock),
+      ),
+  },
+  { provide: AddTypeOptionUseCase, useFactory: () => new AddTypeOptionUseCase(inject(ActivityTypeRepository)) },
   {
     provide: CreateActivityTypeUseCase,
     useFactory: () => new CreateActivityTypeUseCase(inject(ActivityTypeRepository), inject(IdGenerator)),

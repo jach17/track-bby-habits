@@ -1,37 +1,56 @@
-<ion-card>
-  <ion-card-header>
-    <ion-card-title>
-      <span class="icon">{{ type.icon }}</span> {{ type.name }}
-    </ion-card-title>
-  </ion-card-header>
+@if (compact) {
+  <!-- Un toque registra: Pecho, Fórmula, Pipí, Popó… -->
+  <ion-card class="tap-card" button (click)="log.emit(null)" [attr.aria-label]="'Registrar ' + type.name">
+    <div class="tap-body">
+      <span class="avatar">{{ type.icon }}</span>
+      <div class="titles">
+        <ion-card-title>{{ type.name }}</ion-card-title>
+        <ion-card-subtitle>
+          <strong class="count">{{ todayCount }}</strong> hoy
+          @if (lastLabel) { · {{ lastLabel }} }
+        </ion-card-subtitle>
+      </div>
+    </div>
+  </ion-card>
+} @else {
+  <ion-card>
+    <ion-card-header>
+      <div class="head">
+        <span class="avatar">{{ type.icon }}</span>
+        <div class="titles">
+          <ion-card-title>{{ type.name }}</ion-card-title>
+          <ion-card-subtitle>
+            <strong class="count">{{ todayCount }}</strong> hoy
+            @if (lastLabel) { · Último: {{ lastLabel }} }
+          </ion-card-subtitle>
+        </div>
+      </div>
+    </ion-card-header>
 
-  <ion-card-content>
-    @if (type.mode === 'instant') {
-      <div class="actions">
-        @if (type.options.length === 0) {
-          <ion-button expand="block" (click)="log.emit(null)">Registrar ahora</ion-button>
-        } @else {
+    <ion-card-content>
+      @if (type.mode === 'instant') {
+        <div class="actions">
           @for (option of type.options; track option) {
             <ion-button (click)="log.emit(option)">{{ option }}</ion-button>
           }
-        }
-      </div>
-    } @else {
-      @if (openEntry) {
-        <p class="running">
-          @if (openEntry.option) { <strong>{{ openEntry.option }}</strong> · }
-          Iniciada a las <strong>{{ startedAt() }}</strong>
-        </p>
-        <ion-button expand="block" color="tertiary" (click)="finish.emit()">Finalizar</ion-button>
-      } @else if (type.options.length === 0) {
-        <ion-button expand="block" color="secondary" (click)="start.emit(null)">Registrar inicio</ion-button>
-      } @else {
-        <div class="actions">
-          @for (option of type.options; track option) {
-            <ion-button color="secondary" (click)="start.emit(option)">Iniciar: {{ option }}</ion-button>
-          }
         </div>
+      } @else {
+        @if (openEntry) {
+          <p class="running">
+            @if (openEntry.option) { <strong>{{ openEntry.option }}</strong> · }
+            Iniciada a las <strong>{{ startedAt() }}</strong>
+          </p>
+          <ion-button expand="block" color="tertiary" (click)="finish.emit()">Finalizar</ion-button>
+        } @else if (type.options.length === 0) {
+          <ion-button expand="block" color="secondary" (click)="start.emit(null)">Registrar inicio</ion-button>
+        } @else {
+          <div class="actions">
+            @for (option of type.options; track option) {
+              <ion-button color="secondary" (click)="start.emit(option)">Iniciar: {{ option }}</ion-button>
+            }
+          </div>
+        }
       }
-    }
-  </ion-card-content>
-</ion-card>
+    </ion-card-content>
+  </ion-card>
+}

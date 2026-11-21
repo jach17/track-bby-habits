@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="4dp"
+        android:paddingBottom="4dp"
+        android:text="@string/widget_title"
+        android:textColor="#7C6BD6"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="@string/widget_empty"
+        android:textColor="#8A8FA8"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/row_0"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="44dp"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/slot_0" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_1" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_2" style="@style/WidgetButton" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_1"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="44dp"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/slot_3" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_4" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_5" style="@style/WidgetButton" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/reminders_block"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="4dp"
+            android:paddingBottom="2dp"
+            android:text="@string/widget_reminders_title"
+            android:textColor="#8A8FA8"
+            android:textSize="10sp" />
+
+        <Chronometer android:id="@+id/reminder_0" style="@style/WidgetReminder" />
+        <Chronometer android:id="@+id/reminder_1" style="@style/WidgetReminder" />
+        <Chronometer android:id="@+id/reminder_2" style="@style/WidgetReminder" />
+    </LinearLayout>
+</LinearLayout>

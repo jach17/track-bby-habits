@@ -1,0 +1,35 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Recordatorios</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (store.reminders().length === 0) {
+    <div class="empty-state">
+      <ion-icon name="alarm-outline" />
+      <p>Aún no tienes recordatorios.</p>
+      <p class="small">Crea uno para saber cuándo toca la siguiente toma, medicina o cambio.</p>
+      <ion-button fill="outline" size="small" (click)="dialogs.openReminderForm()">Crear recordatorio</ion-button>
+    </div>
+  } @else {
+    <p class="intro">Toca un recordatorio para editarlo; desliza para eliminarlo. También se ven en la pestaña Hoy y en el widget.</p>
+    <ion-list class="reminders" lines="full">
+      @for (r of store.reminders(); track r.id) {
+        <app-reminder-item
+          [reminder]="r"
+          [manage]="true"
+          (done)="store.markReminderDone(r.id)"
+          (edit)="dialogs.openReminderForm(r)"
+          (remove)="store.deleteReminder(r.id)"
+        />
+      }
+    </ion-list>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="dialogs.openReminderForm()" aria-label="Nuevo recordatorio">
+      <ion-icon name="add" />
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

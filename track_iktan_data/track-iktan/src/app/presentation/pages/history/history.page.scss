@@ -1,0 +1,25 @@
+.filters {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px max(12px, var(--ion-safe-area-right, 0px)) 4px max(12px, var(--ion-safe-area-left, 0px));
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+  ion-chip { flex: 0 0 auto; }
+}
+
+.day ion-list-header {
+  font-weight: 600;
+  ion-note { padding-right: 16px; }
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  color: var(--ion-color-medium);
+  ion-icon { font-size: 48px; }
+  p { margin: 0; }
+}

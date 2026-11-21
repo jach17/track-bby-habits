@@ -1,5 +1,12 @@
 import { DomainError } from '../errors/domain-error';
+import { ActivityEntry } from '../models/activity-entry.model';
+import { ActivityType } from '../models/activity-type.model';
+import { CapturingExporter, InMemorySchemaVersion } from '../../testing/fakes';
 import { FEEDING, FixedClock, InMemoryEntryRepository, InMemoryTypeRepository, NAP, SequenceIds } from '../../testing/fakes';
+import { AddTypeOptionUseCase } from './add-type-option.usecase';
+import { ExportHistoryCsvUseCase } from './export-history-csv.usecase';
+import { UpdateActivityTypeUseCase } from './update-activity-type.usecase';
+import { MigrateCategoriesUseCase } from './migrate-categories.usecase';
 import { CreateActivityTypeUseCase } from './create-activity-type.usecase';
 import { GetHistoryUseCase } from './get-history.usecase';
 import { ImportActivitiesUseCase } from './import-activities.usecase';
@@ -139,35 +146,94 @@ describe('LogPastActivityUseCase', () => {
 describe('ImportActivitiesUseCase', () => {
   function build() {
     const { types, entries, clock, ids } = setup();
-    const logPast = new LogPastActivityUseCase(types, entries, clock, ids);
-    return { entries, uc: new ImportActivitiesUseCase(types, entries, logPast) };
+    return { types, entries, uc: new ImportActivitiesUseCase(types, entries, clock, ids) };
   }
 
-  it('importa filas válidas, ignora mayúsculas en tipo/opción y reporta las inválidas', async () => {
+  it('importa filas válidas, ignora mayúsculas y reporta las inválidas', async () => {
     const { entries, uc } = build();
-    const json = JSON.stringify({
+    const r = await uc.execute(JSON.stringify({
       activities: [
         { type: 'alimento', option: 'pecho', start: '2025-12-30T08:00' },
         { type: 'Siesta', start: '2025-12-30T13:00', end: '2025-12-30T14:00' },
-        { type: 'Inexistente', start: '2025-12-30T13:00' },
         { type: 'Siesta', start: '2025-12-30T15:00' },
         { type: 'Alimento', option: 'Pecho', start: '30/12/2025' },
+        { type: 'Alimento', start: '2025-12-30T09:00' },
       ],
-    });
-    const r = await uc.execute(json);
+    }));
     expect(r.imported).toBe(2);
     expect(r.errors.map((e) => e.row)).toEqual([3, 4, 5]);
     expect(entries.items.find((e) => e.typeId === 'feeding')?.option).toBe('Pecho');
   });
 
+  it('crea categorías nuevas, agrega opciones nuevas y guarda las notas', async () => {
+    const { types, entries, uc } = build();
+    const r = await uc.execute(JSON.stringify({
+      activities: [
+        { type: 'Medicamento', option: 'Cedax (ceftibuteno)', start: '2025-12-30T16:30', note: '1 ml vía oral — toma 5 de 10' },
+        { type: 'Alimento', option: 'Pecho y fórmula', start: '2025-12-31T01:30', note: '20 ml + 30 ml' },
+        { type: 'Alimento', option: 'Pecho', start: '2025-12-31T04:24' },
+      ],
+    }));
+    expect(r.errors).toEqual([]);
+    expect(r.createdTypes).toEqual(['Medicamento']);
+    expect(r.addedOptions).toBe(1);
+
+    const med = types.items.find((t) => t.name === 'Medicamento')!;
+    expect(med.mode).toBe('instant');
+    expect(med.options).toEqual(['Cedax (ceftibuteno)']);
+    expect(types.items.find((t) => t.id === 'feeding')!.options).toEqual(['Pecho', 'Fórmula', 'Pecho y fórmula']);
+    expect(entries.items.find((e) => e.typeId === med.id)?.note).toBe('1 ml vía oral — toma 5 de 10');
+    expect(entries.items.length).toBe(3);
+  });
+
+  it('infiere modo span en categorías nuevas cuando las filas traen end', async () => {
+    const { types, uc } = build();
+    await uc.execute(JSON.stringify([{ type: 'Baño', start: '2025-12-30T19:00', end: '2025-12-30T19:20' }]));
+    expect(types.items.find((t) => t.name === 'Baño')!.mode).toBe('span');
+  });
+
+  it('la sección "types" define icono, modo y opciones', async () => {
+    const { types, uc } = build();
+    await uc.execute(JSON.stringify({
+      types: [{ name: 'Medicamento', icon: '💊', mode: 'instant', options: ['Gotas', 'Jarabe'] }],
+      activities: [{ type: 'medicamento', option: 'jarabe', start: '2025-12-30T10:00' }],
+    }));
+    const med = types.items.find((t) => t.name === 'Medicamento')!;
+    expect(med.icon).toBe('💊');
+    expect(med.options).toEqual(['Gotas', 'Jarabe']);
+  });
+
+  it('una fila inválida no crea categorías ni opciones', async () => {
+    const { types, uc } = build();
+    const r = await uc.execute(JSON.stringify([
+      { type: 'Fantasma', start: '2030-01-01T10:00' },
+      { type: 'Alimento', option: 'Papilla', start: '2030-01-01T10:00' },
+    ]));
+    expect(r.errors.length).toBe(2);
+    expect(types.items.some((t) => t.name === 'Fantasma')).toBe(false);
+    expect(types.items.find((t) => t.id === 'feeding')!.options).toEqual(['Pecho', 'Fórmula']);
+  });
+
+  it('plan() no guarda nada hasta apply()', async () => {
+    const { types, entries, uc } = build();
+    const plan = await uc.plan(JSON.stringify([{ type: 'Medicamento', option: 'Gotas', start: '2025-12-30T10:00' }]));
+    expect(plan.newTypes.length).toBe(1);
+    expect(types.items.length).toBe(2);
+    expect(entries.items.length).toBe(0);
+    await uc.apply(plan);
+    expect(types.items.length).toBe(3);
+    expect(entries.items.length).toBe(1);
+  });
+
   it('no duplica al re-importar el mismo archivo', async () => {
-    const { entries, uc } = build();
-    const json = JSON.stringify([{ type: 'Alimento', option: 'Pecho', start: '2025-12-30T08:00' }]);
+    const { entries, types, uc } = build();
+    const json = JSON.stringify([{ type: 'Medicamento', option: 'Gotas', start: '2025-12-30T08:00' }]);
     await uc.execute(json);
     const second = await uc.execute(json);
     expect(second.duplicates).toBe(1);
     expect(second.imported).toBe(0);
     expect(entries.items.length).toBe(1);
+    expect(types.items.filter((t) => t.name === 'Medicamento').length).toBe(1);
   });
 
   it('rechaza JSON inválido o sin lista', async () => {
@@ -175,5 +241,177 @@ describe('ImportActivitiesUseCase', () => {
     await expect(uc.execute('{no json')).rejects.toBeInstanceOf(DomainError);
     await expect(uc.execute('{"foo":1}')).rejects.toBeInstanceOf(DomainError);
     await expect(uc.execute('[]')).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
+describe('AddTypeOptionUseCase', () => {
+  it('agrega la opción y rechaza vacías o repetidas', async () => {
+    const { types } = setup();
+    const uc = new AddTypeOptionUseCase(types);
+    const updated = await uc.execute({ typeId: 'feeding', option: ' Papilla ' });
+    expect(updated.options).toEqual(['Pecho', 'Fórmula', 'Papilla']);
+    expect(types.items.find((t) => t.id === 'feeding')!.options).toContain('Papilla');
+    await expect(uc.execute({ typeId: 'feeding', option: 'pecho' })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ typeId: 'feeding', option: '  ' })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ typeId: 'nope', option: 'x' })).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
+describe('MigrateCategoriesUseCase (separar Pecho/Fórmula y Pipí/Popó)', () => {
+  const OLD_FEEDING: ActivityType = { id: 'default-feeding', name: 'Alimento', icon: '🍼', mode: 'instant', options: ['Pecho', 'Fórmula'] };
+  const OLD_DIAPER: ActivityType = { id: 'default-diaper', name: 'Pañal', icon: '🧷', mode: 'instant', options: ['Pipí', 'Popó'] };
+  const entry = (id: string, typeId: string, option: string | null): ActivityEntry => ({
+    id, typeId, option, start: new Date('2025-12-30T08:00:00'), end: new Date('2025-12-30T08:00:00'),
+  });
+
+  function build(types: ActivityType[], entries: ActivityEntry[], version = 0) {
+    const t = new InMemoryTypeRepository(types);
+    const e = new InMemoryEntryRepository(entries);
+    const v = new InMemorySchemaVersion(version);
+    return { t, e, v, uc: new MigrateCategoriesUseCase(t, e, v) };
+  }
+
+  it('crea una categoría por opción, reasigna los registros y elimina las originales vacías', async () => {
+    const { t, e, v, uc } = build(
+      [OLD_FEEDING, OLD_DIAPER, NAP],
+      [entry('1', 'default-feeding', 'Pecho'), entry('2', 'default-feeding', 'Fórmula'), entry('3', 'default-diaper', 'Popó')],
+    );
+    expect(await uc.execute()).toBe(true);
+
+    expect(t.items.map((x) => x.name)).toEqual(['Pecho', 'Fórmula', 'Pipí', 'Popó', 'Siesta']);
+    expect(t.items.every((x) => x.options.length === 0)).toBe(true);
+    expect(e.items.map((x) => [x.typeId, x.option])).toEqual([
+      ['default-breast', null], ['default-formula', null], ['default-poop', null],
+    ]);
+    expect(v.value).toBe(2);
+  });
+
+  it('conserva la categoría original si le quedan opciones o registros', async () => {
+    const withExtra = { ...OLD_FEEDING, options: ['Pecho', 'Fórmula', 'Pecho y fórmula'] };
+    const { t, e, uc } = build([withExtra], [entry('1', 'default-feeding', 'Pecho y fórmula'), entry('2', 'default-feeding', 'Pecho')]);
+    await uc.execute();
+    expect(t.items.map((x) => x.name)).toEqual(['Pecho', 'Fórmula', 'Alimento']);
+    expect(t.items.find((x) => x.name === 'Alimento')!.options).toEqual(['Pecho y fórmula']);
+    expect(e.items.find((x) => x.id === '1')!.typeId).toBe('default-feeding');
+    expect(e.items.find((x) => x.id === '2')!.typeId).toBe('default-breast');
+  });
+
+  it('reutiliza una categoría que ya se llame igual', async () => {
+    const mine: ActivityType = { id: 'mine', name: 'pecho', icon: '⭐', mode: 'instant', options: [] };
+    const { t, e, uc } = build([OLD_FEEDING, mine], [entry('1', 'default-feeding', 'Pecho')]);
+    await uc.execute();
+    expect(t.items.filter((x) => x.name.toLowerCase() === 'pecho').length).toBe(1);
+    expect(e.items[0].typeId).toBe('mine');
+  });
+
+  it('es idempotente y en instalación nueva solo registra la versión', async () => {
+    const first = build([OLD_FEEDING], [entry('1', 'default-feeding', 'Pecho')]);
+    await first.uc.execute();
+    const snapshot = JSON.stringify(first.t.items);
+    expect(await first.uc.execute()).toBe(false);
+    expect(JSON.stringify(first.t.items)).toBe(snapshot);
+
+    const fresh = build([], []);
+    expect(await fresh.uc.execute()).toBe(false);
+    expect(fresh.v.value).toBe(2);
+  });
+});
+
+describe('ImportActivitiesUseCase con categorías separadas', () => {
+  it('"Alimento"+"Pecho" del formato anterior se registra en la categoría "Pecho"', async () => {
+    const breast: ActivityType = { id: 'default-breast', name: 'Pecho', icon: '🤱', mode: 'instant', options: [] };
+    const { types, entries, clock, ids } = setup();
+    types.items = [breast];
+    const uc = new ImportActivitiesUseCase(types, entries, clock, ids);
+    const r = await uc.execute(JSON.stringify([{ type: 'Alimento', option: 'Pecho', start: '2025-12-30T08:00', note: 'x' }]));
+    expect(r.errors).toEqual([]);
+    expect(r.createdTypes).toEqual([]);
+    expect(entries.items[0]).toMatchObject({ typeId: 'default-breast', option: null, note: 'x' });
+    expect(types.items.length).toBe(1);
+  });
+});
+
+describe('UpdateActivityTypeUseCase', () => {
+  const entry = (id: string, option: string | null): ActivityEntry => ({
+    id, typeId: 'feeding', option, start: new Date('2025-12-30T08:00:00'), end: new Date('2025-12-30T08:00:00'),
+  });
+
+  function build() {
+    const { types, entries } = setup();
+    entries.items = [entry('1', 'Pecho'), entry('2', 'Fórmula')];
+    return { types, entries, uc: new UpdateActivityTypeUseCase(types, entries) };
+  }
+
+  it('edita nombre e icono y propaga el renombre de opciones a los registros', async () => {
+    const { types, entries, uc } = build();
+    const updated = await uc.execute({
+      id: 'feeding', name: ' Comida ', icon: '🍽️',
+      options: [{ from: 'Pecho', to: 'Leche materna' }, { from: 'Fórmula', to: 'Fórmula' }, { to: 'Papilla' }],
+    });
+    expect(updated).toMatchObject({ name: 'Comida', icon: '🍽️', options: ['Leche materna', 'Fórmula', 'Papilla'] });
+    expect(types.items.find((t) => t.id === 'feeding')!.mode).toBe('instant');
+    expect(entries.items.map((e) => e.option)).toEqual(['Leche materna', 'Fórmula']);
+  });
+
+  it('quitar una opción conserva el texto histórico de sus registros', async () => {
+    const { entries, uc } = build();
+    await uc.execute({ id: 'feeding', name: 'Alimento', icon: '🍼', options: [{ from: 'Pecho', to: 'Pecho' }, { from: 'Fórmula', to: '' }] });
+    expect(entries.items.map((e) => e.option)).toEqual(['Pecho', 'Fórmula']);
+  });
+
+  it('permite intercambiar nombres de opciones sin pisar registros', async () => {
+    const { entries, uc } = build();
+    await uc.execute({ id: 'feeding', name: 'Alimento', icon: '🍼', options: [{ from: 'Pecho', to: 'Fórmula' }, { from: 'Fórmula', to: 'Pecho' }] });
+    expect(entries.items.map((e) => e.option)).toEqual(['Fórmula', 'Pecho']);
+  });
+
+  it('rechaza nombre vacío o repetido (de otra categoría), opciones repetidas y categorías inexistentes', async () => {
+    const { uc } = build();
+    const ok = [{ to: 'A' }];
+    await expect(uc.execute({ id: 'feeding', name: ' ', icon: '', options: ok })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ id: 'feeding', name: 'siesta', icon: '', options: ok })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ id: 'feeding', name: 'Alimento', icon: '', options: [{ to: 'A' }, { to: 'a' }] })).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute({ id: 'nope', name: 'X', icon: '', options: ok })).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it('permite conservar el propio nombre y el icono si llega vacío', async () => {
+    const { uc } = build();
+    const updated = await uc.execute({ id: 'feeding', name: 'alimento', icon: '  ', options: [] });
+    expect(updated.name).toBe('alimento');
+    expect(updated.icon).toBe('🍼');
+  });
+});
+
+describe('ExportHistoryCsvUseCase', () => {
+  function build() {
+    const { types, entries, clock, ids } = setup();
+    const exporter = new CapturingExporter();
+    return { types, entries, clock, ids, exporter, uc: new ExportHistoryCsvUseCase(types, entries, exporter, clock) };
+  }
+
+  it('exporta en orden cronológico con BOM, cabecera y duración solo para inicio/fin', async () => {
+    const { types, entries, clock, ids, exporter, uc } = build();
+    const log = new LogPastActivityUseCase(types, entries, clock, ids);
+    await log.execute({ typeId: 'feeding', option: 'Fórmula', start: new Date('2025-12-31T10:00:00'), note: 'a, "b"' });
+    await log.execute({ typeId: 'nap', start: new Date('2025-12-30T23:30:00'), end: new Date('2025-12-31T01:00:00') });
+    await log.execute({ typeId: 'feeding', option: 'Pecho', start: new Date('2025-12-30T08:05:00') });
+
+    expect(await uc.execute()).toBe(3);
+    const file = exporter.files[0];
+    expect(file.filename).toBe('historial-2026-01-01.csv');
+    expect(file.content.startsWith('\uFEFFFecha,Inicio,Fin,Duración (min),Categoría,Opción,Nota\r\n')).toBe(true);
+    expect(file.content.split('\r\n').slice(1, 4)).toEqual([
+      '2025-12-30,08:05,,,Alimento,Pecho,',
+      '2025-12-30,23:30,2025-12-31 01:00,90,Siesta,,',
+      '2025-12-31,10:00,,,Alimento,Fórmula,"a, ""b"""',
+    ]);
+  });
+
+  it('excluye actividades en curso y falla si no hay nada que exportar', async () => {
+    const { types, entries, exporter, uc } = build();
+    entries.items = [{ id: 'o', typeId: 'nap', option: null, start: new Date('2025-12-30T10:00:00'), end: null }];
+    await expect(uc.execute()).rejects.toBeInstanceOf(DomainError);
+    expect(exporter.files.length).toBe(0);
+    expect(types.items.length).toBe(2);
   });
 });

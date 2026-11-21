@@ -1,9 +1,12 @@
 <ion-item-sliding>
   <ion-item button detail="false" (click)="editTime.emit()">
     <span slot="start" class="emoji">{{ type.icon }}</span>
-    <ion-label>
+    <ion-label class="ion-text-wrap">
       <h2>{{ title }}</h2>
       <p>{{ when }}</p>
+      @if (entry.note) {
+        <p class="note">{{ entry.note }}</p>
+      }
     </ion-label>
     @if (duration) {
       <ion-note slot="end">{{ duration }}</ion-note>

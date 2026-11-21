@@ -7,6 +7,7 @@ export interface ActivityEntryDto {
   option: string | null;
   start: string;
   end: string | null;
+  note?: string | null;
 }
 
 export const ActivityEntryMapper = {
@@ -17,6 +18,7 @@ export const ActivityEntryMapper = {
       option: model.option,
       start: model.start.toISOString(),
       end: model.end ? model.end.toISOString() : null,
+      note: model.note ?? null,
     };
   },
   toModel(dto: ActivityEntryDto): ActivityEntry {
@@ -26,6 +28,7 @@ export const ActivityEntryMapper = {
       option: dto.option ?? null,
       start: new Date(dto.start),
       end: dto.end ? new Date(dto.end) : null,
+      ...(dto.note ? { note: dto.note } : {}),
     };
   },
 };

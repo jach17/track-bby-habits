@@ -1,0 +1,47 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="cancel()">Cancelar</ion-button>
+    </ion-buttons>
+    <ion-title>Nueva actividad</ion-title>
+    <ion-buttons slot="end">
+      <ion-button strong [disabled]="!canSave" (click)="save()">Guardar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding sheet-content">
+  <ion-item>
+    <ion-input label="Nombre" labelPlacement="stacked" placeholder="Ej. Medicina" [(ngModel)]="name" maxlength="30" />
+  </ion-item>
+
+  <ion-list>
+    <ion-radio-group [(ngModel)]="mode">
+      <ion-list-header><ion-label>Tipo de registro</ion-label></ion-list-header>
+      <ion-item>
+        <ion-radio value="instant" labelPlacement="end" justify="start">Completada (un solo registro)</ion-radio>
+      </ion-item>
+      <ion-item>
+        <ion-radio value="span" labelPlacement="end" justify="start">Con inicio y fin</ion-radio>
+      </ion-item>
+    </ion-radio-group>
+  </ion-list>
+
+  <ion-item>
+    <ion-input
+      label="Descripciones (opcional)"
+      labelPlacement="stacked"
+      placeholder="Separadas por coma: Gotas, Jarabe"
+      [(ngModel)]="optionsText"
+    />
+  </ion-item>
+
+  <div class="icons">
+    <ion-label>Icono</ion-label>
+    <div class="icon-grid">
+      @for (i of icons; track i) {
+        <button type="button" class="icon-btn" [class.selected]="icon === i" (click)="icon = i">{{ i }}</button>
+      }
+    </div>
+  </div>
+</ion-content>

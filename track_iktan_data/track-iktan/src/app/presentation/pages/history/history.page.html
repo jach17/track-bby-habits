@@ -1,0 +1,56 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Historial</ion-title>
+    <ion-buttons slot="end">
+      <ion-button aria-label="Exportar a CSV" (click)="dialogs.exportCsv()">
+        <ion-icon slot="icon-only" name="download-outline" />
+      </ion-button>
+      <ion-button aria-label="Importar JSON" (click)="fileInput.click()">
+        <ion-icon slot="icon-only" name="cloud-upload-outline" />
+      </ion-button>
+      <ion-button aria-label="Registrar actividad pasada" (click)="dialogs.openPastActivity()">
+        <ion-icon slot="icon-only" name="add-circle-outline" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileSelected($event)" />
+
+  <div class="filters">
+    <ion-chip [outline]="selectedTypeId() !== null" color="primary" (click)="selectedTypeId.set(null)">
+      <ion-label>Todas</ion-label>
+    </ion-chip>
+    @for (t of store.types(); track t.id) {
+      <ion-chip [outline]="selectedTypeId() !== t.id" color="primary" (click)="selectedTypeId.set(t.id)">
+        <ion-label>{{ t.icon }} {{ t.name }}</ion-label>
+      </ion-chip>
+    }
+  </div>
+
+  @if (!store.loading() && groups().length === 0) {
+    <div class="empty-state">
+      <ion-icon name="file-tray-outline" />
+      <p>No hay registros para mostrar.</p>
+      <ion-button fill="outline" size="small" (click)="dialogs.openPastActivity()">Registrar actividad pasada</ion-button>
+    </div>
+  }
+
+  @for (group of groups(); track group.key) {
+    <ion-list class="day" lines="full">
+      <ion-list-header>
+        <ion-label>{{ dayHeader(group.date) }}</ion-label>
+        <ion-note>{{ group.rows.length }}</ion-note>
+      </ion-list-header>
+      @for (row of group.rows; track row.entry.id) {
+        <app-history-item
+          [entry]="row.entry"
+          [type]="row.type"
+          (editTime)="dialogs.editTime(row)"
+          (remove)="store.deleteEntry(row.entry.id)"
+        />
+      }
+    </ion-list>
+  }
+</ion-content>

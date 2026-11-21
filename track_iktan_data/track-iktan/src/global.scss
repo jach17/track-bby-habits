@@ -35,3 +35,81 @@
 /* @import "@ionic/angular/css/palettes/dark.always.css"; */
 /* @import "@ionic/angular/css/palettes/dark.class.css"; */
 @import "@ionic/angular/css/palettes/dark.system.css";
+
+// Alertas con mensajes de varias líneas (cssClass: 'multiline-alert')
+.multiline-alert .alert-message { white-space: pre-line; text-align: left; }
+
+// =====================================================================
+// Material Design (modo md) + safe areas
+// Ionic expone --ion-safe-area-* (alimentado por Capacitor SystemBars en Android
+// y por env(safe-area-inset-*) en iOS/web). Los componentes de Ionic ya las respetan;
+// aquí se aplican a lo propio (márgenes laterales, hojas modales).
+// =====================================================================
+
+ion-card {
+  margin: 8px max(16px, var(--ion-safe-area-right, 0px)) 8px max(16px, var(--ion-safe-area-left, 0px));
+  border-radius: var(--app-card-radius);
+  box-shadow: var(--app-elevation-1);
+}
+
+ion-button {
+  --border-radius: 20px;
+  text-transform: none;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+}
+
+ion-fab-button { --border-radius: 16px; }
+
+ion-tab-bar {
+  --background: var(--app-surface-2);
+  --color-selected: var(--ion-color-primary);
+}
+
+ion-list.today-list,
+ion-list.day {
+  margin: 4px max(16px, var(--ion-safe-area-right, 0px)) 8px max(16px, var(--ion-safe-area-left, 0px));
+  border-radius: var(--app-card-radius);
+  overflow: hidden;
+  box-shadow: var(--app-elevation-1);
+  background: var(--ion-item-background);
+}
+ion-list.day ion-list-header { background: transparent; }
+
+.section-title {
+  margin: 20px max(20px, var(--ion-safe-area-right, 0px)) 4px max(20px, var(--ion-safe-area-left, 0px));
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  color: var(--ion-color-medium);
+}
+.empty {
+  margin: 8px 20px;
+  color: var(--ion-color-medium);
+  font-size: 14px;
+}
+
+// El FAB no debe tapar el último elemento de la lista.
+ion-content::part(scroll) { padding-bottom: 88px; }
+
+// Hojas modales (nueva categoría / actividad pasada)
+ion-modal.sheet-modal { --border-radius: 28px 28px 0 0; }
+ion-modal.sheet-modal ion-content.sheet-content::part(scroll) {
+  padding-bottom: calc(16px + var(--ion-safe-area-bottom, 0px));
+}
+
+// Acciones rápidas: mosaicos compactos de 2 columnas; las tarjetas con opciones o inicio/fin ocupan toda la fila.
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 max(10px, var(--ion-safe-area-right, 0px)) 0 max(10px, var(--ion-safe-area-left, 0px));
+}
+.quick-grid ion-card { margin: 6px; }
+.quick-grid app-activity-card:not(.compact) { grid-column: 1 / -1; }
+
+// Formulario de recordatorio
+app-reminder-form .hint { margin: 12px 4px 4px; font-size: 13px; color: var(--ion-color-medium); }
+app-reminder-form .interval { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; padding-right: max(8px, var(--ion-safe-area-right, 0px)); }
+.section-head .section-title { margin-bottom: 0; }

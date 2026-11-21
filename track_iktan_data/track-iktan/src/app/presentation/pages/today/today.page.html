@@ -1,0 +1,68 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Seguimiento</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <section class="hero">
+    <p class="hero-date">{{ dateLabel() }}</p>
+    <div class="tiles">
+      @for (s of summaries(); track s.type.id) {
+        <div class="tile">
+          <span class="tile-icon">{{ s.type.icon }}</span>
+          <span class="tile-value">{{ tileValue(s) }}</span>
+          <span class="tile-caption">{{ tileCaption(s) }}</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2 class="section-title">Recordatorios</h2>
+    <ion-button fill="clear" size="small" (click)="dialogs.openReminderForm()">
+      <ion-icon slot="start" name="add" />
+      Agregar
+    </ion-button>
+  </div>
+  @if (store.reminders().length === 0) {
+    <p class="empty">Sin recordatorios. Crea uno para saber cuándo toca la siguiente toma o medicina.</p>
+  } @else {
+    <ion-list class="today-list" lines="full">
+      @for (r of store.reminders(); track r.id) {
+        <app-reminder-item [reminder]="r" (done)="store.markReminderDone(r.id)" />
+      }
+    </ion-list>
+  }
+
+  <h2 class="section-title">Acciones rápidas</h2>
+  <div class="quick-grid">
+  @for (type of store.types(); track type.id) {
+    <app-activity-card
+      [type]="type"
+      [openEntry]="store.openSpans().get(type.id) ?? null"
+      [lastLabel]="lastLabel(type.id)"
+      [todayCount]="countOf(type.id)"
+      (log)="store.logInstant(type.id, $event)"
+      (start)="store.startSpan(type.id, $event)"
+      (finish)="store.endSpan(type.id)"
+    />
+  }
+  </div>
+
+  <h2 class="section-title">Registros de hoy</h2>
+  @if (todayRows().length === 0) {
+    <p class="empty">Aún no hay registros hoy.</p>
+  } @else {
+    <ion-list class="today-list" lines="full">
+      @for (row of todayRows(); track row.entry.id) {
+        <app-history-item
+          [entry]="row.entry"
+          [type]="row.type"
+          (editTime)="dialogs.editTime(row)"
+          (remove)="store.deleteEntry(row.entry.id)"
+        />
+      }
+    </ion-list>
+  }
+</ion-content>

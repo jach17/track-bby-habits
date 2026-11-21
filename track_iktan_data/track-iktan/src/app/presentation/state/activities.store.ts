@@ -1,16 +1,26 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
+import { Reminder } from '../../domain/models/reminder.model';
+import { ReminderScheduler } from '../../domain/services/reminder-scheduler';
+import {
+  CreateReminderUseCase, DeleteReminderUseCase, GetRemindersUseCase, MarkReminderDoneUseCase, ReminderInput, UpdateReminderUseCase,
+} from '../../domain/usecases/reminders.usecases';
 import { ActivityEntry } from '../../domain/models/activity-entry.model';
 import { ActivityMode, ActivityType } from '../../domain/models/activity-type.model';
 import { DomainError } from '../../domain/errors/domain-error';
+import { WidgetSync } from '../../domain/services/widget-sync';
+import { AddTypeOptionUseCase } from '../../domain/usecases/add-type-option.usecase';
 import { CreateActivityTypeUseCase } from '../../domain/usecases/create-activity-type.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
 import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
+import { MigrateCategoriesUseCase } from '../../domain/usecases/migrate-categories.usecase';
+import { ExportHistoryCsvUseCase } from '../../domain/usecases/export-history-csv.usecase';
+import { UpdateActivityTypeInput, UpdateActivityTypeUseCase } from '../../domain/usecases/update-activity-type.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
-import { ImportActivitiesUseCase, ImportResult } from '../../domain/usecases/import-activities.usecase';
+import { ImportActivitiesUseCase, ImportPlan, ImportResult } from '../../domain/usecases/import-activities.usecase';
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
 
@@ -36,12 +46,23 @@ const dayKey = (d: Date) =>
  */
 @Injectable({ providedIn: 'root' })
 export class ActivitiesStore {
+  private readonly widgetSync = inject(WidgetSync);
+  private readonly scheduler = inject(ReminderScheduler);
+  private readonly createReminderUc = inject(CreateReminderUseCase);
+  private readonly updateReminderUc = inject(UpdateReminderUseCase);
+  private readonly markDoneUc = inject(MarkReminderDoneUseCase);
+  private readonly deleteReminderUc = inject(DeleteReminderUseCase);
+  private readonly getRemindersUc = inject(GetRemindersUseCase);
+  private readonly migrate = inject(MigrateCategoriesUseCase);
   private readonly initialize = inject(InitializeActivityTypesUseCase);
   private readonly logInstantUc = inject(LogInstantActivityUseCase);
   private readonly importUc = inject(ImportActivitiesUseCase);
   private readonly startSpanUc = inject(StartSpanActivityUseCase);
   private readonly endSpanUc = inject(EndSpanActivityUseCase);
   private readonly logPastUc = inject(LogPastActivityUseCase);
+  private readonly updateTypeUc = inject(UpdateActivityTypeUseCase);
+  private readonly exportCsvUc = inject(ExportHistoryCsvUseCase);
+  private readonly addOptionUc = inject(AddTypeOptionUseCase);
   private readonly createTypeUc = inject(CreateActivityTypeUseCase);
   private readonly getHistoryUc = inject(GetHistoryUseCase);
   private readonly updateTimeUc = inject(UpdateEntryTimeUseCase);
@@ -49,6 +70,8 @@ export class ActivitiesStore {
 
   readonly types = signal<ActivityType[]>([]);
   readonly entries = signal<ActivityEntry[]>([]);
+  /** Ordenados por vencimiento (los más urgentes o atrasados primero). */
+  readonly reminders = signal<Reminder[]>([]);
   readonly loading = signal(true);
   /** Último mensaje de error para mostrar al usuario; la UI lo limpia con clearError(). */
   readonly error = signal<string | null>(null);
@@ -85,10 +108,24 @@ export class ActivitiesStore {
   async init(): Promise<void> {
     this.loading.set(true);
     await this.run(async () => {
+      await this.migrate.execute(); // datos de versiones anteriores
       this.types.set(await this.initialize.execute());
       await this.refreshEntries();
+      await this.refreshReminders();
     });
     this.loading.set(false);
+  }
+
+  /**
+   * Recarga desde el almacenamiento: el widget de pantalla escribe ahí con la app cerrada,
+   * así que al volver a primer plano hay que releer.
+   */
+  reload(): Promise<boolean> {
+    return this.run(async () => {
+      this.types.set(await this.initialize.execute());
+      await this.refreshEntries();
+      await this.refreshReminders();
+    });
   }
 
   logInstant(typeId: string, option: string | null): Promise<boolean> {
@@ -98,7 +135,7 @@ export class ActivitiesStore {
     });
   }
 
-  logPast(input: { typeId: string; option: string | null; start: Date; end: Date | null }): Promise<boolean> {
+  logPast(input: { typeId: string; option: string | null; start: Date; end: Date | null; note?: string | null }): Promise<boolean> {
     return this.run(async () => {
       await this.logPastUc.execute(input);
       await this.refreshEntries();
@@ -119,11 +156,21 @@ export class ActivitiesStore {
     });
   }
 
-  /** Devuelve el resumen, o null si el archivo era inválido (el error queda en `error`). */
-  async importActivities(jsonText: string): Promise<ImportResult | null> {
+  /** Analiza el archivo sin guardar nada. null si es inválido (el error queda en `error`). */
+  async previewImport(jsonText: string): Promise<ImportPlan | null> {
+    let plan: ImportPlan | null = null;
+    await this.run(async () => {
+      plan = await this.importUc.plan(jsonText);
+    });
+    return plan;
+  }
+
+  /** Guarda un plan ya confirmado y recarga categorías e historial. */
+  async applyImport(plan: ImportPlan): Promise<ImportResult | null> {
     let result: ImportResult | null = null;
     await this.run(async () => {
-      result = await this.importUc.execute(jsonText);
+      result = await this.importUc.apply(plan);
+      this.types.set(await this.initialize.execute());
       await this.refreshEntries();
     });
     return result;
@@ -133,7 +180,34 @@ export class ActivitiesStore {
     return this.run(async () => {
       const created = await this.createTypeUc.execute(input);
       this.types.update((list) => [...list, created]);
+      void this.widgetSync.refresh();
     });
+  }
+
+  addOption(typeId: string, option: string): Promise<boolean> {
+    return this.run(async () => {
+      const updated = await this.addOptionUc.execute({ typeId, option });
+      this.types.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+      void this.widgetSync.refresh();
+    });
+  }
+
+  /** Edita una categoría; si se renombraron opciones, los registros cambian también. */
+  updateType(input: UpdateActivityTypeInput): Promise<boolean> {
+    return this.run(async () => {
+      const updated = await this.updateTypeUc.execute(input);
+      this.types.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+      await this.refreshEntries(); // también refresca el widget
+    });
+  }
+
+  /** Exporta el historial a CSV. Devuelve cuántos registros salieron, o null si falló (error en `error`). */
+  async exportHistory(): Promise<number | null> {
+    let count: number | null = null;
+    await this.run(async () => {
+      count = await this.exportCsvUc.execute();
+    });
+    return count;
   }
 
   updateEntryTime(id: string, start: Date): Promise<boolean> {
@@ -150,12 +224,48 @@ export class ActivitiesStore {
     });
   }
 
+  createReminder(input: ReminderInput): Promise<boolean> {
+    return this.run(async () => {
+      await this.createReminderUc.execute(input);
+      await this.refreshReminders();
+      void this.scheduler.requestPermission(); // Android 13+: permiso para notificar
+    });
+  }
+
+  updateReminder(input: ReminderInput & { id: string }): Promise<boolean> {
+    return this.run(async () => {
+      await this.updateReminderUc.execute(input);
+      await this.refreshReminders();
+    });
+  }
+
+  markReminderDone(id: string): Promise<boolean> {
+    return this.run(async () => {
+      await this.markDoneUc.execute(id);
+      await this.refreshReminders();
+    });
+  }
+
+  deleteReminder(id: string): Promise<boolean> {
+    return this.run(async () => {
+      await this.deleteReminderUc.execute(id);
+      await this.refreshReminders();
+    });
+  }
+
   clearError(): void {
     this.error.set(null);
   }
 
+  /** Recarga y reprograma notificaciones/widget (el widget también muestra los recordatorios). */
+  private async refreshReminders(): Promise<void> {
+    this.reminders.set(await this.getRemindersUc.execute());
+    void this.scheduler.sync();
+  }
+
   private async refreshEntries(): Promise<void> {
     this.entries.set(await this.getHistoryUc.execute());
+    void this.widgetSync.refresh();
   }
 
   /** Ejecuta una operación; los errores de dominio se exponen como mensaje. */

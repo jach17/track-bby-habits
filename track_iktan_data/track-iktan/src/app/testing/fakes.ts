@@ -2,6 +2,8 @@ import { ActivityEntry } from '../domain/models/activity-entry.model';
 import { ActivityType } from '../domain/models/activity-type.model';
 import { ActivityEntryRepository } from '../domain/repositories/activity-entry.repository';
 import { ActivityTypeRepository } from '../domain/repositories/activity-type.repository';
+import { SchemaVersionRepository } from '../domain/repositories/schema-version.repository';
+import { ExportFile, FileExporter } from '../domain/services/file-exporter';
 import { Clock } from '../domain/services/clock';
 import { IdGenerator } from '../domain/services/id-generator';
 
@@ -11,6 +13,7 @@ export class InMemoryTypeRepository extends ActivityTypeRepository {
   }
   async getAll() { return [...this.items]; }
   async add(t: ActivityType) { this.items.push(t); }
+  async update(t: ActivityType) { this.items = this.items.map((x) => (x.id === t.id ? t : x)); }
   async replaceAll(t: ActivityType[]) { this.items = [...t]; }
 }
 
@@ -22,6 +25,7 @@ export class InMemoryEntryRepository extends ActivityEntryRepository {
   async add(e: ActivityEntry) { this.items.push(e); }
   async update(e: ActivityEntry) { this.items = this.items.map((x) => (x.id === e.id ? e : x)); }
   async remove(id: string) { this.items = this.items.filter((x) => x.id !== id); }
+  async replaceAll(e: ActivityEntry[]) { this.items = [...e]; }
 }
 
 export class FixedClock extends Clock {
@@ -36,3 +40,14 @@ export class SequenceIds extends IdGenerator {
 
 export const FEEDING: ActivityType = { id: 'feeding', name: 'Alimento', icon: '🍼', mode: 'instant', options: ['Pecho', 'Fórmula'] };
 export const NAP: ActivityType = { id: 'nap', name: 'Siesta', icon: '😴', mode: 'span', options: [] };
+
+export class InMemorySchemaVersion extends SchemaVersionRepository {
+  constructor(public value = 0) { super(); }
+  async get() { return this.value; }
+  async set(v: number) { this.value = v; }
+}
+
+export class CapturingExporter extends FileExporter {
+  files: ExportFile[] = [];
+  async save(f: ExportFile) { this.files.push(f); }
+}

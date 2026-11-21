@@ -1,0 +1,51 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="cancel()">Cancelar</ion-button>
+    </ion-buttons>
+    <ion-title>Actividad pasada</ion-title>
+    <ion-buttons slot="end">
+      <ion-button strong [disabled]="!canSave" (click)="save()">Guardar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding sheet-content">
+  <ion-item>
+    <ion-select label="Actividad" labelPlacement="stacked" [(ngModel)]="typeId" (ionChange)="onTypeChange()" interface="popover">
+      @for (t of types; track t.id) {
+        <ion-select-option [value]="t.id">{{ t.icon }} {{ t.name }}</ion-select-option>
+      }
+    </ion-select>
+  </ion-item>
+
+  @if (selected && selected.options.length > 0) {
+    <ion-item>
+      <ion-select label="Descripción" labelPlacement="stacked" placeholder="Elegir" [(ngModel)]="option" interface="popover">
+        @for (o of selected.options; track o) {
+          <ion-select-option [value]="o">{{ o }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+  }
+
+  <ion-item>
+    <ion-input
+      type="datetime-local"
+      [label]="selected?.mode === 'span' ? 'Inicio' : 'Fecha y hora'"
+      labelPlacement="stacked"
+      [max]="max"
+      [(ngModel)]="start"
+    />
+  </ion-item>
+
+  @if (selected?.mode === 'span') {
+    <ion-item>
+      <ion-input type="datetime-local" label="Fin" labelPlacement="stacked" [max]="max" [(ngModel)]="end" />
+    </ion-item>
+  }
+
+  <ion-item>
+    <ion-input label="Nota (opcional)" labelPlacement="stacked" placeholder="Dosis, observaciones…" maxlength="200" [(ngModel)]="note" />
+  </ion-item>
+</ion-content>

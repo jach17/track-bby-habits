@@ -167,3 +167,16 @@
     --ion-toolbar-color: #ebe8f7;
   }
 }
+
+// ---- Tokens Material Design (superficies, radios, elevación) ----
+:root {
+  --app-surface-2: #ece8f8;
+  --app-card-radius: 20px;
+  --app-elevation-1: 0 1px 2px rgba(45, 41, 70, 0.12), 0 1px 3px 1px rgba(45, 41, 70, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app-surface-2: #322e4a;
+    --app-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
+  }
+}

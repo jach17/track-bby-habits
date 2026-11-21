@@ -1,0 +1,35 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="cancel()">Cancelar</ion-button>
+    </ion-buttons>
+    <ion-title>{{ title }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button strong [disabled]="!canSave" (click)="save()">Guardar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding sheet-content">
+  <ion-item>
+    <ion-input label="Nombre" labelPlacement="stacked" placeholder="Ej. Medicina" maxlength="40" [(ngModel)]="name" />
+  </ion-item>
+
+  <p class="hint">Repetir cada:</p>
+  <div class="interval">
+    <ion-item>
+      <ion-input label="Horas" labelPlacement="stacked" type="number" inputmode="numeric" min="0" [(ngModel)]="hours" />
+    </ion-item>
+    <ion-item>
+      <ion-input label="Minutos" labelPlacement="stacked" type="number" inputmode="numeric" min="0" [(ngModel)]="minutes" />
+    </ion-item>
+  </div>
+
+  <p class="hint">
+    @if (reminder) {
+      Cambiar el intervalo conserva el momento desde el que se cuenta.
+    } @else {
+      La cuenta empieza al guardar. Toca "Hecho" para reiniciarla.
+    }
+  </p>
+</ion-content>

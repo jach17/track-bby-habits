@@ -1,0 +1,48 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Categorías</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <p class="intro">Las actividades que puedes registrar. Agrega nuevas o más opciones a las existentes.</p>
+
+  @for (type of store.types(); track type.id) {
+    <ion-card>
+      <ion-card-header>
+        <div class="head">
+          <span class="avatar">{{ type.icon }}</span>
+          <div class="titles">
+            <ion-card-title>{{ type.name }}</ion-card-title>
+            <ion-card-subtitle>{{ modeLabel(type) }}</ion-card-subtitle>
+          </div>
+        </div>
+      </ion-card-header>
+      <ion-card-content>
+        @if (type.options.length > 0) {
+          <div class="chips">
+            @for (o of type.options; track o) {
+              <ion-chip outline="true" color="medium"><ion-label>{{ o }}</ion-label></ion-chip>
+            }
+          </div>
+        } @else {
+          <p class="no-options">Sin descripciones.</p>
+        }
+        <ion-button fill="clear" size="small" (click)="dialogs.editCategory(type)">
+          <ion-icon slot="start" name="create-outline" />
+          Editar
+        </ion-button>
+        <ion-button fill="clear" size="small" (click)="dialogs.addOption(type)">
+          <ion-icon slot="start" name="add" />
+          Agregar opción
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="dialogs.openNewActivity()" aria-label="Nueva categoría">
+      <ion-icon name="add" />
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

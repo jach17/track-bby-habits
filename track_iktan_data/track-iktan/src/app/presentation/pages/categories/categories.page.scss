@@ -1,0 +1,20 @@
+.intro {
+  margin: 16px max(20px, var(--ion-safe-area-right, 0px)) 4px max(20px, var(--ion-safe-area-left, 0px));
+  color: var(--ion-color-medium);
+  font-size: 14px;
+}
+
+.head { display: flex; align-items: center; gap: 14px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  font-size: 24px;
+  background: var(--ion-color-tertiary-tint, #ddd3f7);
+  flex: none;
+}
+.titles { min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; margin: 0 -4px 4px; }
+.no-options { margin: 0 0 4px; color: var(--ion-color-medium); font-size: 14px; }

@@ -1,3 +1,20 @@
-.icon { margin-right: 4px; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; ion-button { flex: 1 1 40%; } }
+.head { display: flex; align-items: center; gap: 14px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 22px;
+  background: var(--ion-color-tertiary-tint, #ddd3f7);
+  flex: none;
+}
+.titles { min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; ion-button { flex: 1 1 40%; margin: 0; } }
 .running { margin: 0 0 12px; }
+
+:host { display: block; }
+
+.tap-body { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.tap-card { transition: transform 0.08s ease; &:active { transform: scale(0.97); } }
+.count { font-size: 1.15em; color: var(--ion-color-primary); }

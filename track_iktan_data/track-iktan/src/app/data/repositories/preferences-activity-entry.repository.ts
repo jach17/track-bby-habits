@@ -29,6 +29,10 @@ export class PreferencesActivityEntryRepository extends ActivityEntryRepository 
     await this.save(all.filter((e) => e.id !== id));
   }
 
+  replaceAll(entries: ActivityEntry[]): Promise<void> {
+    return this.save(entries);
+  }
+
   private save(entries: ActivityEntry[]): Promise<void> {
     return this.source.write(KEY, entries.map(ActivityEntryMapper.toDto));
   }

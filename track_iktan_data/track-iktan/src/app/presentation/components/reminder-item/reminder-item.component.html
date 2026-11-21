@@ -1,0 +1,19 @@
+<ion-item-sliding>
+  <ion-item [button]="manage()" detail="false" (click)="manage() && edit.emit()">
+    <span slot="start" class="emoji">{{ status().overdue ? '⏰' : '⏳' }}</span>
+    <ion-label class="ion-text-wrap">
+      <h2>{{ reminder().name }}</h2>
+      <p class="status" [class.overdue]="status().overdue">{{ statusText() }}</p>
+      <p class="interval">{{ intervalText() }}</p>
+    </ion-label>
+    <ion-button slot="end" size="small" fill="outline" (click)="$event.stopPropagation(); done.emit()">
+      <ion-icon slot="start" name="checkmark" />
+      Hecho
+    </ion-button>
+  </ion-item>
+  @if (manage()) {
+    <ion-item-options side="end">
+      <ion-item-option color="danger" (click)="remove.emit()">Eliminar</ion-item-option>
+    </ion-item-options>
+  }
+</ion-item-sliding>

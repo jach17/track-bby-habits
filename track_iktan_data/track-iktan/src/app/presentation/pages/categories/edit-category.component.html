@@ -1,0 +1,45 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button (click)="cancel()">Cancelar</ion-button>
+    </ion-buttons>
+    <ion-title>Editar categoría</ion-title>
+    <ion-buttons slot="end">
+      <ion-button strong [disabled]="!canSave" (click)="save()">Guardar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding sheet-content">
+  <ion-item>
+    <ion-input label="Nombre" labelPlacement="stacked" maxlength="30" [(ngModel)]="name" />
+  </ion-item>
+
+  <p class="hint">Tipo de registro: <strong>{{ modeLabel }}</strong> (no se puede cambiar).</p>
+
+  <h3 class="block-title">Opciones</h3>
+  @for (row of rows; track row.key) {
+    <ion-item>
+      <ion-input aria-label="Opción" placeholder="Nombre de la opción" maxlength="40" [(ngModel)]="row.value" />
+      <ion-button slot="end" fill="clear" color="danger" aria-label="Quitar opción" (click)="removeRow(row.key)">
+        <ion-icon slot="icon-only" name="trash-outline" />
+      </ion-button>
+    </ion-item>
+  } @empty {
+    <p class="hint">Esta categoría no tiene opciones: se registra con un solo toque.</p>
+  }
+  <ion-button fill="clear" size="small" (click)="addRow()">
+    <ion-icon slot="start" name="add" />
+    Agregar opción
+  </ion-button>
+  <p class="hint">
+    Renombrar una opción también actualiza los registros que ya la usan. Quitarla no borra registros: conservan su texto.
+  </p>
+
+  <h3 class="block-title">Icono</h3>
+  <div class="icon-grid">
+    @for (i of icons; track i) {
+      <button type="button" class="icon-btn" [class.selected]="icon === i" (click)="icon = i">{{ i }}</button>
+    }
+  </div>
+</ion-content>

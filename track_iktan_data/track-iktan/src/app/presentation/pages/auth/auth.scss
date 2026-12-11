@@ -1,0 +1,65 @@
+.auth-content {
+  --background: linear-gradient(180deg, var(--ion-color-primary) 0%, var(--ion-color-primary-tint) 38%, var(--ion-background-color) 38%);
+}
+
+.auth-wrap {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: calc(48px + var(--ion-safe-area-top, 0px)) 20px 32px;
+}
+
+.brand {
+  text-align: center;
+  color: var(--ion-color-primary-contrast);
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 8px 0 4px;
+    font-size: 26px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    opacity: 0.92;
+  }
+}
+
+.brand-icon {
+  font-size: 48px;
+  line-height: 1;
+}
+
+.auth-card {
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.auth-error {
+  margin: 12px 4px 0;
+  color: var(--ion-color-danger);
+  font-size: 14px;
+}
+
+.auth-submit {
+  margin-top: 20px;
+  --border-radius: 12px;
+  min-height: 48px;
+}
+
+.auth-switch {
+  text-align: center;
+  margin-top: 20px;
+  color: var(--ion-color-medium);
+  font-size: 15px;
+
+  a {
+    color: var(--ion-color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    margin-left: 4px;
+  }
+}

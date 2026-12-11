@@ -352,6 +352,14 @@ describe('UpdateActivityTypeUseCase', () => {
     expect(updated).toMatchObject({ name: 'Comida', icon: '🍽️', options: ['Leche materna', 'Fórmula', 'Papilla'] });
     expect(types.items.find((t) => t.id === 'feeding')!.mode).toBe('instant');
     expect(entries.items.map((e) => e.option)).toEqual(['Leche materna', 'Fórmula']);
+    expect(entries.replaceAllCalls).toBe(0); // no reescribe todo el historial
+  });
+
+  it('solo renombra registros de la misma categoría', async () => {
+    const { entries, uc } = build();
+    entries.items.push({ ...entry('3', 'Pecho'), typeId: 'otra' });
+    await uc.execute({ id: 'feeding', name: 'Alimento', icon: '🍼', options: [{ from: 'Pecho', to: 'Leche' }] });
+    expect(entries.items.map((e) => e.option)).toEqual(['Leche', 'Fórmula', 'Pecho']);
   });
 
   it('quitar una opción conserva el texto histórico de sus registros', async () => {
@@ -431,6 +439,15 @@ describe('DeleteActivityTypeUseCase', () => {
     expect(removed).toBe(2);
     expect(types.items.map((t) => t.id)).toEqual(['feeding', 'nap']);
     expect(entries.items.map((e) => e.id)).toEqual(['3']);
+    expect(entries.replaceAllCalls).toBe(0);
+  });
+
+  it('una categoría sin registros devuelve 0', async () => {
+    const { types, entries } = setup();
+    types.items.push(custom);
+    entries.items = [entry('3', 'feeding')];
+    expect(await new DeleteActivityTypeUseCase(types, entries).execute('custom')).toBe(0);
+    expect(entries.items.length).toBe(1);
   });
 
   it('protege las categorías por defecto y rechaza ids inexistentes', async () => {

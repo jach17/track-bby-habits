@@ -19,9 +19,6 @@ export class DeleteActivityTypeUseCase {
     if (isProtectedType(typeId)) throw new DomainError(`"${type.name}" es una categoría por defecto y no se puede eliminar.`);
 
     await this.types.remove(typeId);
-    const all = await this.entries.getAll();
-    const kept = all.filter((e) => e.typeId !== typeId);
-    if (kept.length !== all.length) await this.entries.replaceAll(kept);
-    return all.length - kept.length;
+    return this.entries.removeByType(typeId);
   }
 }

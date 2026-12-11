@@ -29,6 +29,26 @@ export class PreferencesActivityEntryRepository extends ActivityEntryRepository 
     await this.save(all.filter((e) => e.id !== id));
   }
 
+  async removeByType(typeId: string): Promise<number> {
+    const all = await this.getAll();
+    const kept = all.filter((e) => e.typeId !== typeId);
+    if (kept.length !== all.length) await this.save(kept);
+    return all.length - kept.length;
+  }
+
+  async renameOptions(typeId: string, renames: ReadonlyMap<string, string>): Promise<number> {
+    if (renames.size === 0) return 0;
+    let changed = 0;
+    const next = (await this.getAll()).map((e) => {
+      const to = e.typeId === typeId && e.option !== null ? renames.get(e.option) : undefined;
+      if (to === undefined) return e;
+      changed++;
+      return { ...e, option: to };
+    });
+    if (changed > 0) await this.save(next);
+    return changed;
+  }
+
   replaceAll(entries: ActivityEntry[]): Promise<void> {
     return this.save(entries);
   }

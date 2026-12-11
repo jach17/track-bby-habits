@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { inject, Provider } from '@angular/core';
 
 import { PreferencesDatasource } from '../../data/datasources/preferences.datasource';
@@ -32,6 +33,14 @@ import { ImportActivitiesUseCase } from '../../domain/usecases/import-activities
 import { LogPastActivityUseCase } from '../../domain/usecases/log-past-activity.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
 import { UpdateEntryTimeUseCase } from '../../domain/usecases/update-entry-time.usecase';
+import { HttpAuthRepository } from '../../data/repositories/http-auth.repository';
+import { PreferencesSessionRepository } from '../../data/repositories/preferences-session.repository';
+import { AuthRepository } from '../../domain/repositories/auth.repository';
+import { SessionRepository } from '../../domain/repositories/session.repository';
+import {
+  LoginUseCase, LogoutUseCase, RegisterUseCase, RestoreSessionUseCase,
+} from '../../domain/usecases/auth.usecases';
+import { API_CONFIG } from '../http/api-config';
 import { withLogging } from '../interceptors/logging-repository.proxy';
 import { DEFAULT_ACTIVITY_TYPES } from '../seed/default-activity-types';
 import { CapacitorWidgetSync } from '../services/capacitor-widget-sync.service';
@@ -72,6 +81,17 @@ export const APP_PROVIDERS: Provider[] = [
     provide: SchemaVersionRepository,
     useFactory: () => new PreferencesSchemaVersionRepository(inject(PreferencesDatasource)),
   },
+
+  // Autenticación
+  {
+    provide: AuthRepository,
+    useFactory: () => withLogging(new HttpAuthRepository(inject(HttpClient), inject(API_CONFIG), inject(Clock)), 'AuthRepo'),
+  },
+  { provide: SessionRepository, useFactory: () => new PreferencesSessionRepository(inject(PreferencesDatasource)) },
+  { provide: LoginUseCase, useFactory: () => new LoginUseCase(inject(AuthRepository), inject(SessionRepository)) },
+  { provide: RegisterUseCase, useFactory: () => new RegisterUseCase(inject(AuthRepository), inject(LoginUseCase)) },
+  { provide: LogoutUseCase, useFactory: () => new LogoutUseCase(inject(SessionRepository)) },
+  { provide: RestoreSessionUseCase, useFactory: () => new RestoreSessionUseCase(inject(SessionRepository), inject(Clock)) },
 
   // Casos de uso
   {

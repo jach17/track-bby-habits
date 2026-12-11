@@ -18,4 +18,8 @@ export class PreferencesDatasource {
   write<T>(key: string, value: T): Promise<void> {
     return Preferences.set({ key, value: JSON.stringify(value) });
   }
+
+  remove(key: string): Promise<void> {
+    return Preferences.remove({ key });
+  }
 }

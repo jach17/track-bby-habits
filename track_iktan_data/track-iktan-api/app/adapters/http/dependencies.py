@@ -8,10 +8,14 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.postgres.sync_store import SqlSyncStore
 from app.adapters.postgres.user_repository import SqlUserRepository
 from app.application.auth import GetCurrentUser, LoginUser, RegisterUser
+from app.application.sync import PullChanges, PushChanges
 from app.domain.user import User
+from app.ports.clock import Clock
 from app.ports.security import AppKeyValidator, PasswordHasher, TokenService
+from app.ports.sync import SyncStore
 from app.ports.users import UserRepository
 
 
@@ -77,3 +81,25 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+# ---- sincronización ----
+
+
+def get_clock(request: Request) -> Clock:
+    return request.app.state.clock
+
+
+def get_sync_store(session: Annotated[AsyncSession, Depends(get_session)]) -> SyncStore:
+    return SqlSyncStore(session)
+
+
+def get_push_changes(
+    store: Annotated[SyncStore, Depends(get_sync_store)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> PushChanges:
+    return PushChanges(store, clock)
+
+
+def get_pull_changes(store: Annotated[SyncStore, Depends(get_sync_store)]) -> PullChanges:
+    return PullChanges(store)

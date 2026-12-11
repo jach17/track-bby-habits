@@ -56,14 +56,7 @@ export class UpdateActivityTypeUseCase {
     const updated: ActivityType = { ...current, name, icon: input.icon.trim() || current.icon, options };
     await this.types.update(updated);
 
-    if (renames.size > 0) {
-      const entries = await this.entries.getAll();
-      await this.entries.replaceAll(
-        entries.map((e) =>
-          e.typeId === current.id && e.option !== null && renames.has(e.option) ? { ...e, option: renames.get(e.option)! } : e,
-        ),
-      );
-    }
+    await this.entries.renameOptions(current.id, renames);
     return updated;
   }
 }

@@ -29,11 +29,33 @@ curl -H 'X-App-Key: dev-app-key' -H 'Content-Type: application/json' \
      -d '{"email":"ana@example.com","password":"secreto123"}' localhost:8000/auth/register
 ```
 
+## Sincronización (local-first)
+
+La app guarda primero en el dispositivo y sincroniza con dos endpoints (requieren app key + Bearer):
+
+| Método | Ruta | Uso |
+|---|---|---|
+| POST | `/sync/push` `{activity_types[], entries[], reminders[]}` | Sube cambios. Responde `{revision, applied, stale, rejected[]}` |
+| GET | `/sync/pull?since=<revision>` | Baja cambios con revisión > `since` (0 = estado completo, sin lápidas) |
+
+Reglas:
+- **Ids del cliente** (UUID o fijos como `default-nap`); PK `(user_id, id)`.
+- **Última escritura gana** por `updated_at` (ISO-8601 con zona horaria). En empate se queda la del servidor.
+  Un `updated_at` más de 5 min en el futuro se recorta a la hora del servidor.
+- **Eliminaciones** = el mismo registro con `deleted: true` (lápida) y `updated_at` nuevo.
+- **Idempotente**: reenviar un lote no cambia nada (cuenta como `stale`).
+- Registros inválidos se reportan en `rejected` sin bloquear el resto del lote.
+- `revision` es un contador por usuario; el cliente guarda la última y la manda como `since`.
+
+Límites por push: 500 categorías, 5000 registros, 500 recordatorios.
+
 ## Desarrollo local y pruebas
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pytest            # unitarias + HTTP, sin BD
+# integración contra Postgres (docker compose up -d db migrations):
+DATABASE_URL=postgresql+asyncpg://iktan:<pw>@localhost:5432/iktan .venv/bin/pytest -m integration
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 

@@ -7,11 +7,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.http.errors import register_error_handlers
-from app.adapters.http.routers import auth, health, users
+from app.adapters.http.routers import auth, health, sync, users
 from app.adapters.postgres.database import create_engine, create_sessionmaker
 from app.adapters.security.app_key_validator import EnvAppKeyValidator
 from app.adapters.security.jwt_token_service import JwtTokenService
 from app.adapters.security.password_hasher import Argon2PasswordHasher
+from app.adapters.system_clock import SystemClock
 from app.config import Settings, load_settings
 
 
@@ -36,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expires_minutes=settings.jwt_expires_minutes,
     )
     app.state.app_key_validator = EnvAppKeyValidator(settings.app_keys)
+    app.state.clock = SystemClock()
 
     app.add_middleware(
         CORSMiddleware,
@@ -47,4 +49,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(users.router)
+    app.include_router(sync.router)
     return app

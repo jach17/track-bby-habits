@@ -4,6 +4,7 @@ import { ActivityType } from '../models/activity-type.model';
 import { CapturingExporter, InMemorySchemaVersion } from '../../testing/fakes';
 import { FEEDING, FixedClock, InMemoryEntryRepository, InMemoryTypeRepository, NAP, SequenceIds } from '../../testing/fakes';
 import { AddTypeOptionUseCase } from './add-type-option.usecase';
+import { DeleteActivityTypeUseCase } from './delete-activity-type.usecase';
 import { ExportHistoryCsvUseCase } from './export-history-csv.usecase';
 import { UpdateActivityTypeUseCase } from './update-activity-type.usecase';
 import { MigrateCategoriesUseCase } from './migrate-categories.usecase';
@@ -413,5 +414,31 @@ describe('ExportHistoryCsvUseCase', () => {
     await expect(uc.execute()).rejects.toBeInstanceOf(DomainError);
     expect(exporter.files.length).toBe(0);
     expect(types.items.length).toBe(2);
+  });
+});
+
+describe('DeleteActivityTypeUseCase', () => {
+  const custom: ActivityType = { id: 'custom', name: 'Medicamento', icon: '💊', mode: 'instant', options: ['Gotas'] };
+  const entry = (id: string, typeId: string, end: Date | null = new Date('2025-12-30T08:00:00')): ActivityEntry => ({
+    id, typeId, option: null, start: new Date('2025-12-30T08:00:00'), end,
+  });
+
+  it('elimina la categoría y solo sus registros (también uno en curso)', async () => {
+    const { types, entries } = setup();
+    types.items.push(custom);
+    entries.items = [entry('1', 'custom'), entry('2', 'custom', null), entry('3', 'feeding')];
+    const removed = await new DeleteActivityTypeUseCase(types, entries).execute('custom');
+    expect(removed).toBe(2);
+    expect(types.items.map((t) => t.id)).toEqual(['feeding', 'nap']);
+    expect(entries.items.map((e) => e.id)).toEqual(['3']);
+  });
+
+  it('protege las categorías por defecto y rechaza ids inexistentes', async () => {
+    const { types, entries } = setup();
+    types.items.push({ id: 'default-nap', name: 'Siesta', icon: '😴', mode: 'span', options: [] });
+    const uc = new DeleteActivityTypeUseCase(types, entries);
+    await expect(uc.execute('default-nap')).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute('nope')).rejects.toBeInstanceOf(DomainError);
+    expect(types.items.some((t) => t.id === 'default-nap')).toBe(true);
   });
 });

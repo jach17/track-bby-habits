@@ -13,6 +13,7 @@ export class InMemoryTypeRepository extends ActivityTypeRepository {
   }
   async getAll() { return [...this.items]; }
   async add(t: ActivityType) { this.items.push(t); }
+  async remove(id: string) { this.items = this.items.filter((x) => x.id !== id); }
   async update(t: ActivityType) { this.items = this.items.map((x) => (x.id === t.id ? t : x)); }
   async replaceAll(t: ActivityType[]) { this.items = [...t]; }
 }

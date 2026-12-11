@@ -45,6 +45,25 @@ export class ActivityDialogs {
     if (ok) await this.toast(reminder ? 'Recordatorio actualizado' : 'Recordatorio creado');
   }
 
+  /** Pide confirmación (con el número de registros que se perderían) y elimina la categoría. */
+  async deleteCategory(type: ActivityType): Promise<void> {
+    const count = this.store.entries().filter((e) => e.typeId === type.id).length;
+    const detail = count === 0 ? 'No tiene registros.' : `También se eliminarán sus ${count} registro${count === 1 ? '' : 's'}.`;
+    const alert = await this.alertCtrl.create({
+      header: `¿Eliminar "${type.name}"?`,
+      message: `${detail}\nEsta acción no se puede deshacer.`,
+      cssClass: 'multiline-alert',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Eliminar', role: 'destructive' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role !== 'destructive') return;
+    if ((await this.store.deleteType(type.id)) !== null) await this.toast(`"${type.name}" eliminada`);
+  }
+
   async exportCsv(): Promise<void> {
     const count = await this.store.exportHistory();
     if (count !== null) await this.toast(`Historial exportado (${count} registro${count === 1 ? '' : 's'})`);

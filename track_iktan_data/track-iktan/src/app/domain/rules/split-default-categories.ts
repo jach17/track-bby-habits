@@ -93,3 +93,16 @@ export function splitDefaultCategories(types: readonly ActivityType[], entries: 
   }
   return { types: outTypes, entries: outEntries, changed };
 }
+
+const PROTECTED_IDS: ReadonlySet<string> = new Set([
+  DEFAULT_TYPE_IDS.breast,
+  DEFAULT_TYPE_IDS.formula,
+  DEFAULT_TYPE_IDS.pee,
+  DEFAULT_TYPE_IDS.poop,
+  DEFAULT_TYPE_IDS.nap,
+]);
+
+/** Las categorías por defecto no se pueden eliminar (sí editar). */
+export function isProtectedType(id: string): boolean {
+  return PROTECTED_IDS.has(id);
+}

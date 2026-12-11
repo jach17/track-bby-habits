@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 
 import { ActivityType } from '../../../domain/models/activity-type.model';
+import { isProtectedType } from '../../../domain/rules/split-default-categories';
 import { ActivityDialogs } from '../../services/activity-dialogs.service';
 import { ActivitiesStore } from '../../state/activities.store';
 
@@ -14,6 +15,8 @@ import { ActivitiesStore } from '../../state/activities.store';
 export class CategoriesPage {
   readonly store = inject(ActivitiesStore);
   readonly dialogs = inject(ActivityDialogs);
+
+  readonly isProtected = isProtectedType;
 
   modeLabel(type: ActivityType): string {
     return type.mode === 'span' ? 'Con inicio y fin' : 'Completada';

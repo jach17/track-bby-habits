@@ -14,7 +14,7 @@
           <span class="avatar">{{ type.icon }}</span>
           <div class="titles">
             <ion-card-title>{{ type.name }}</ion-card-title>
-            <ion-card-subtitle>{{ modeLabel(type) }}</ion-card-subtitle>
+            <ion-card-subtitle>{{ modeLabel(type) }}@if (isProtected(type.id)) { · Por defecto }</ion-card-subtitle>
           </div>
         </div>
       </ion-card-header>
@@ -36,6 +36,12 @@
           <ion-icon slot="start" name="add" />
           Agregar opción
         </ion-button>
+        @if (!isProtected(type.id)) {
+          <ion-button fill="clear" size="small" color="danger" (click)="dialogs.deleteCategory(type)">
+            <ion-icon slot="start" name="trash-outline" />
+            Eliminar
+          </ion-button>
+        }
       </ion-card-content>
     </ion-card>
   }

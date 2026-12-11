@@ -17,6 +17,7 @@ import { DeleteEntryUseCase } from '../../domain/usecases/delete-entry.usecase';
 import { GetHistoryUseCase } from '../../domain/usecases/get-history.usecase';
 import { InitializeActivityTypesUseCase } from '../../domain/usecases/initialize-activity-types.usecase';
 import { MigrateCategoriesUseCase } from '../../domain/usecases/migrate-categories.usecase';
+import { DeleteActivityTypeUseCase } from '../../domain/usecases/delete-activity-type.usecase';
 import { ExportHistoryCsvUseCase } from '../../domain/usecases/export-history-csv.usecase';
 import { UpdateActivityTypeInput, UpdateActivityTypeUseCase } from '../../domain/usecases/update-activity-type.usecase';
 import { LogInstantActivityUseCase } from '../../domain/usecases/log-instant-activity.usecase';
@@ -60,6 +61,7 @@ export class ActivitiesStore {
   private readonly startSpanUc = inject(StartSpanActivityUseCase);
   private readonly endSpanUc = inject(EndSpanActivityUseCase);
   private readonly logPastUc = inject(LogPastActivityUseCase);
+  private readonly deleteTypeUc = inject(DeleteActivityTypeUseCase);
   private readonly updateTypeUc = inject(UpdateActivityTypeUseCase);
   private readonly exportCsvUc = inject(ExportHistoryCsvUseCase);
   private readonly addOptionUc = inject(AddTypeOptionUseCase);
@@ -199,6 +201,17 @@ export class ActivitiesStore {
       this.types.update((list) => list.map((t) => (t.id === updated.id ? updated : t)));
       await this.refreshEntries(); // también refresca el widget
     });
+  }
+
+  /** Elimina una categoría (no protegida) y sus registros. Devuelve cuántos registros se borraron, o null si falló. */
+  async deleteType(typeId: string): Promise<number | null> {
+    let removed: number | null = null;
+    await this.run(async () => {
+      removed = await this.deleteTypeUc.execute(typeId);
+      this.types.update((list) => list.filter((t) => t.id !== typeId));
+      await this.refreshEntries(); // también refresca el widget
+    });
+    return removed;
   }
 
   /** Exporta el historial a CSV. Devuelve cuántos registros salieron, o null si falló (error en `error`). */

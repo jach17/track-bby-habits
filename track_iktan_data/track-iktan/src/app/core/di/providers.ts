@@ -21,6 +21,7 @@ import { Clock } from '../../domain/services/clock';
 import { IdGenerator } from '../../domain/services/id-generator';
 import { WidgetSync } from '../../domain/services/widget-sync';
 import { AddTypeOptionUseCase } from '../../domain/usecases/add-type-option.usecase';
+import { DeleteActivityTypeUseCase } from '../../domain/usecases/delete-activity-type.usecase';
 import { CreateActivityTypeUseCase } from '../../domain/usecases/create-activity-type.usecase';
 import { EndSpanActivityUseCase } from '../../domain/usecases/end-span-activity.usecase';
 import { StartSpanActivityUseCase } from '../../domain/usecases/start-span-activity.usecase';
@@ -154,6 +155,10 @@ export const APP_PROVIDERS: Provider[] = [
         inject(FileExporter),
         inject(Clock),
       ),
+  },
+  {
+    provide: DeleteActivityTypeUseCase,
+    useFactory: () => new DeleteActivityTypeUseCase(inject(ActivityTypeRepository), inject(ActivityEntryRepository)),
   },
   { provide: AddTypeOptionUseCase, useFactory: () => new AddTypeOptionUseCase(inject(ActivityTypeRepository)) },
   {

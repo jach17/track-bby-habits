@@ -25,6 +25,10 @@ export class PreferencesActivityTypeRepository extends ActivityTypeRepository {
     await this.replaceAll(all.map((t) => (t.id === type.id ? type : t)));
   }
 
+  async remove(id: string): Promise<void> {
+    await this.replaceAll((await this.getAll()).filter((t) => t.id !== id));
+  }
+
   replaceAll(types: ActivityType[]): Promise<void> {
     return this.source.write(KEY, types.map(ActivityTypeMapper.toDto));
   }

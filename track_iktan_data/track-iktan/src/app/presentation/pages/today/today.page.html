@@ -1,6 +1,11 @@
 <ion-header>
   <ion-toolbar color="primary">
     <ion-title>Seguimiento</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="confirmLogout()" aria-label="Cerrar sesión">
+        <ion-icon slot="icon-only" name="log-out-outline" />
+      </ion-button>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 

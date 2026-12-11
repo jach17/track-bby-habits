@@ -1,20 +1,6 @@
 import { ActivityEntry } from '../../domain/models/activity-entry.model';
-import { PreferencesDatasource } from '../datasources/preferences.datasource';
+import { MemoryDatasource } from '../../testing/fakes';
 import { PreferencesActivityEntryRepository } from './preferences-activity-entry.repository';
-
-/** Datasource en memoria: cuenta escrituras para verificar que se guarda en un solo paso. */
-class MemoryDatasource extends PreferencesDatasource {
-  store = new Map<string, string>();
-  writes = 0;
-  override async read<T>(key: string): Promise<T | null> {
-    const v = this.store.get(key);
-    return v === undefined ? null : (JSON.parse(v) as T);
-  }
-  override async write<T>(key: string, value: T): Promise<void> {
-    this.writes++;
-    this.store.set(key, JSON.stringify(value));
-  }
-}
 
 const at = new Date('2026-12-01T08:00:00Z');
 const entry = (id: string, typeId: string, option: string | null = null, end: Date | null = at): ActivityEntry => ({

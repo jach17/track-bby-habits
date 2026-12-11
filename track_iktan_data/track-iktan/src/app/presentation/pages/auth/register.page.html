@@ -1,0 +1,61 @@
+<ion-content class="auth-content">
+  <div class="auth-wrap">
+    <header class="brand">
+      <span class="brand-icon" aria-hidden="true">🍼</span>
+      <h1>Crear cuenta</h1>
+      <p>Tus registros actuales se conservan y se respaldarán en tu cuenta.</p>
+    </header>
+
+    <form (ngSubmit)="submit()">
+      <ion-list lines="full" class="auth-card">
+        <ion-item>
+          <ion-input
+            label="Correo"
+            labelPlacement="stacked"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            name="email"
+            [(ngModel)]="email"
+          />
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Contraseña"
+            labelPlacement="stacked"
+            type="password"
+            autocomplete="new-password"
+            name="password"
+            [helperText]="'Mínimo ' + minLength + ' caracteres'"
+            [(ngModel)]="password"
+          >
+            <ion-input-password-toggle slot="end" />
+          </ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Confirmar contraseña"
+            labelPlacement="stacked"
+            type="password"
+            autocomplete="new-password"
+            name="confirmPassword"
+            [(ngModel)]="confirmPassword"
+          />
+        </ion-item>
+      </ion-list>
+
+      @if (store.error(); as message) {
+        <p class="auth-error" role="alert">{{ message }}</p>
+      }
+
+      <ion-button type="submit" expand="block" class="auth-submit" [disabled]="!canSubmit">
+        @if (store.busy()) { <ion-spinner name="crescent" /> } @else { Crear cuenta }
+      </ion-button>
+    </form>
+
+    <p class="auth-switch">
+      ¿Ya tienes cuenta?
+      <a routerLink="/auth/login" replaceUrl="true">Iniciar sesión</a>
+    </p>
+  </div>
+</ion-content>

@@ -1,7 +1,9 @@
 import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { AlertController } from '@ionic/angular/lazy';
 
 import { ActivityDialogs } from '../../services/activity-dialogs.service';
 import { ActivitiesStore, HistoryRow } from '../../state/activities.store';
+import { SessionStore } from '../../state/session.store';
 import { formatAgo, formatTotalDuration, sameDay } from '../../utils/format';
 import { summarizeDay, TypeSummary } from '../../utils/summary';
 
@@ -15,6 +17,8 @@ import { summarizeDay, TypeSummary } from '../../utils/summary';
 export class TodayPage implements OnInit, OnDestroy {
   readonly store = inject(ActivitiesStore);
   readonly dialogs = inject(ActivityDialogs);
+  private readonly session = inject(SessionStore);
+  private readonly alerts = inject(AlertController);
 
   /** Se refresca cada 30 s para mantener los "hace X min" al día. */
   private readonly now = signal(new Date());
@@ -38,6 +42,18 @@ export class TodayPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearInterval(this.timer);
+  }
+
+  async confirmLogout(): Promise<void> {
+    const alert = await this.alerts.create({
+      header: 'Cerrar sesión',
+      message: `Saldrás de ${this.session.session()?.email ?? 'tu cuenta'}. Tus registros se quedan en este dispositivo.`,
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Cerrar sesión', role: 'destructive', handler: () => void this.session.logout() },
+      ],
+    });
+    await alert.present();
   }
 
   tileValue(s: TypeSummary): string {

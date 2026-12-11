@@ -1,0 +1,50 @@
+<ion-content class="auth-content">
+  <div class="auth-wrap">
+    <header class="brand">
+      <span class="brand-icon" aria-hidden="true">🍼</span>
+      <h1>Track Iktan</h1>
+      <p>Inicia sesión para respaldar y sincronizar tus registros.</p>
+    </header>
+
+    <form (ngSubmit)="submit()">
+      <ion-list lines="full" class="auth-card">
+        <ion-item>
+          <ion-input
+            label="Correo"
+            labelPlacement="stacked"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            name="email"
+            [(ngModel)]="email"
+          />
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Contraseña"
+            labelPlacement="stacked"
+            type="password"
+            autocomplete="current-password"
+            name="password"
+            [(ngModel)]="password"
+          >
+            <ion-input-password-toggle slot="end" />
+          </ion-input>
+        </ion-item>
+      </ion-list>
+
+      @if (store.error(); as message) {
+        <p class="auth-error" role="alert">{{ message }}</p>
+      }
+
+      <ion-button type="submit" expand="block" class="auth-submit" [disabled]="!canSubmit">
+        @if (store.busy()) { <ion-spinner name="crescent" /> } @else { Iniciar sesión }
+      </ion-button>
+    </form>
+
+    <p class="auth-switch">
+      ¿No tienes cuenta?
+      <a routerLink="/auth/register" replaceUrl="true">Crear cuenta</a>
+    </p>
+  </div>
+</ion-content>

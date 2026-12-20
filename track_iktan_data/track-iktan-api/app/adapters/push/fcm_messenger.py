@@ -53,8 +53,9 @@ class FcmMessenger:
         self._expires_at = 0.0
         self._lock = asyncio.Lock()
 
-    async def send_sync(self, tokens: list[str]) -> list[str]:
-        """Mensaje solo de datos {"type": "sync"}: la app lo recibe sin mostrar nada y sincroniza."""
+    async def send(self, tokens: list[str], data: dict[str, str]) -> list[str]:
+        """Mensaje solo de datos: la app (código nativo) decide si muestra una notificación según `type`.
+        Prioridad alta para que llegue al momento aunque la app esté cerrada o el teléfono en reposo."""
         access = await self._token()
         sem = asyncio.Semaphore(_MAX_CONCURRENCY)
 
@@ -66,9 +67,12 @@ class FcmMessenger:
                     json={
                         "message": {
                             "token": token,
-                            "data": {"type": "sync"},
-                            # Varios avisos pendientes para el mismo dispositivo se colapsan en uno.
-                            "android": {"collapse_key": "sync"},
+                            "data": data,
+                            "android": {
+                                "priority": "high",
+                                # Solo los "hay cambios" se colapsan; cada notificación visible es distinta.
+                                **({"collapse_key": "sync"} if data.get("type") == "sync" else {}),
+                            },
                         }
                     },
                 )

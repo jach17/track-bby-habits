@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = []
     # JSON de la cuenta de servicio de Firebase en base64 (una línea). Vacío = sin avisos push.
     firebase_service_account_b64: str = ""
+    # Trazabilidad: DEBUG incluye los healthchecks; json para herramientas de logs.
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    log_format: Literal["text", "json"] = "text"
 
     @field_validator("app_keys", "cors_origins", mode="before")
     @classmethod

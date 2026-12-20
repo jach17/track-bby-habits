@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
@@ -11,6 +12,9 @@ from app.adapters.http.dependencies import (
 from app.adapters.http.schemas import ErrorResponse
 from app.adapters.http.space_schemas import DeviceRequest
 from app.application.spaces import RegisterDevice, UnregisterDevice
+from app.logging_config import kv
+
+log = logging.getLogger("app.devices")
 
 router = APIRouter(
     prefix="/devices",
@@ -26,6 +30,7 @@ async def register(
 ) -> Response:
     """Registra (o reasigna) el token FCM de este dispositivo para recibir avisos de cambios."""
     await uc.execute(user, body.token, body.platform)
+    log.info("dispositivo registrado %s", kv(platform=body.platform, token=f"…{body.token[-6:]}"))
     return Response(status_code=204)
 
 
@@ -35,4 +40,5 @@ async def unregister(
 ) -> Response:
     """Deja de avisar a este dispositivo (al cerrar sesión)."""
     await uc.execute(body.token)
+    log.info("dispositivo dado de baja %s", kv(platform=body.platform, token=f"…{body.token[-6:]}"))
     return Response(status_code=204)

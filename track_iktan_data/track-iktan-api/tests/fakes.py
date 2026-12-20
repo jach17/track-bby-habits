@@ -1,11 +1,11 @@
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from app.domain.auth import AccessToken, TokenClaims
 from app.domain.errors import EmailAlreadyRegistered, InvalidToken
 from app.domain.spaces import Invite, Member
-from app.domain.sync import ApplyResult, Changes, SyncBatch, SyncRecord
+from app.domain.sync import ActivityType, AppliedChange, ApplyResult, Changes, Reminder, SyncBatch, SyncRecord
 from app.domain.user import User
 
 
@@ -83,9 +83,11 @@ class InMemoryDeviceTokenRepository:
 class FakeMessenger:
     invalid: set[str] = field(default_factory=set)
     sent: list[list[str]] = field(default_factory=list)
+    messages: list[tuple[list[str], dict[str, str]]] = field(default_factory=list)
 
-    async def send_sync(self, tokens: list[str]) -> list[str]:
+    async def send(self, tokens: list[str], data: dict[str, str]) -> list[str]:
         self.sent.append(tokens)
+        self.messages.append((tokens, data))
         return [t for t in tokens if t in self.invalid]
 
 
@@ -94,9 +96,13 @@ class RecordingNotifier:
     """Sustituye a SpaceNotifier en los tests HTTP: registra a qué espacio se avisó."""
 
     calls: list[tuple[UUID, str | None]] = field(default_factory=list)
+    changes: list[tuple] = field(default_factory=list)
 
-    async def notify(self, space_id: UUID, exclude_token: str | None) -> None:
+    async def notify(
+        self, space_id: UUID, exclude_token: str | None, changes: tuple = (), actor_email: str = ""
+    ) -> None:
         self.calls.append((space_id, exclude_token))
+        self.changes.append((changes, actor_email))
 
 
 class FakePasswordHasher:
@@ -135,40 +141,60 @@ class FixedClock:
 
 @dataclass
 class InMemorySyncStore:
-    """Misma semántica que SqlSyncStore: última-escritura-gana estricta y revisión por usuario."""
+    """Misma semántica que SqlSyncStore: última-escritura-gana estricta, revisión por espacio y reporte de
+    la versión previa de registros y recordatorios aplicados."""
 
     revisions: dict[UUID, int] = field(default_factory=dict)
     rows: dict[tuple[str, UUID, str], tuple[SyncRecord, int]] = field(default_factory=dict)
     applied_batches: list[SyncBatch] = field(default_factory=list)
+    due_notified: dict[tuple[UUID, str], datetime] = field(default_factory=dict)
 
-    async def apply(self, user_id: UUID, batch: SyncBatch) -> ApplyResult:
+    async def apply(self, space_id: UUID, batch: SyncBatch) -> ApplyResult:
         self.applied_batches.append(batch)
-        current = self.revisions.get(user_id, 0)
+        current = self.revisions.get(space_id, 0)
         revision = current + 1
         writes = []
         for kind, items in (("t", batch.activity_types), ("e", batch.entries), ("r", batch.reminders)):
             for item in items:
-                key = (kind, user_id, item.id)
+                key = (kind, space_id, item.id)
                 existing = self.rows.get(key)
                 if existing is None or existing[0].updated_at < item.updated_at:
-                    writes.append((key, item))
+                    writes.append((key, item, existing[0] if existing else None))
         if not writes:
             return ApplyResult(revision=current, applied=0)
-        for key, item in writes:
+        for key, item, _ in writes:
             self.rows[key] = (item, revision)
-        self.revisions[user_id] = revision
-        return ApplyResult(revision=revision, applied=len(writes))
+        self.revisions[space_id] = revision
+        changes = tuple(AppliedChange(before=b, after=i) for (k, _, _), i, b in writes if k in ("e", "r"))
+        return ApplyResult(revision=revision, applied=len(writes), changes=changes)
 
-    async def changes_since(self, user_id: UUID, since: int, include_deleted: bool) -> Changes:
+    async def claim_due_reminders(self, now: datetime) -> list[tuple[UUID, Reminder]]:
+        claimed = []
+        for (kind, space_id, rid), (rec, _) in self.rows.items():
+            if kind != "r" or rec.deleted or self.due_notified.get((space_id, rid)) == rec.anchor:
+                continue
+            if rec.anchor + timedelta(minutes=rec.interval_minutes) <= now:
+                self.due_notified[(space_id, rid)] = rec.anchor
+                claimed.append((space_id, rec))
+        return claimed
+
+    async def types_by_id(self, space_id: UUID, ids: list[str]) -> dict[str, ActivityType]:
+        return {
+            rid: rec
+            for (kind, sid, rid), (rec, _) in self.rows.items()
+            if kind == "t" and sid == space_id and rid in ids
+        }
+
+    async def changes_since(self, space_id: UUID, since: int, include_deleted: bool) -> Changes:
         def pick(kind: str) -> tuple:
             return tuple(
                 rec
                 for (k, uid, _), (rec, rev) in sorted(self.rows.items(), key=lambda kv: kv[1][1])
-                if k == kind and uid == user_id and rev > since and (include_deleted or not rec.deleted)
+                if k == kind and uid == space_id and rev > since and (include_deleted or not rec.deleted)
             )
 
         return Changes(
-            revision=self.revisions.get(user_id, 0),
+            revision=self.revisions.get(space_id, 0),
             activity_types=pick("t"),
             entries=pick("e"),
             reminders=pick("r"),

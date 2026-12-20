@@ -166,3 +166,43 @@ async def test_device_tokens_by_space(session):
     await devices.upsert("tok-beto", ana.id, "android", T0)  # mismo teléfono, otra cuenta
     await devices.delete(["tok-ana"])
     assert await devices.tokens_for_space(ana.id) == ["tok-beto"]
+
+
+async def test_apply_reports_previous_versions_for_notifications(session):
+    user = await new_user(session)
+    store = SqlSyncStore(session)
+    open_span = entry("siesta", end=None)
+    first = await store.apply(user.id, SyncBatch(entries=(open_span,)))
+    assert [(c.before, c.after.id) for c in first.changes] == [(None, "siesta")]
+
+    finished = entry("siesta", updated_at=T0 + timedelta(minutes=40))
+    second = await store.apply(user.id, SyncBatch(entries=(finished,)))
+    assert second.changes[0].before.end is None
+    assert second.changes[0].after.end is not None
+
+    stale = await store.apply(user.id, SyncBatch(entries=(entry("siesta", note="viejo"),)))
+    assert stale.changes == ()
+
+
+async def test_claim_due_reminders_once_per_cycle(session):
+    user = await new_user(session)
+    store = SqlSyncStore(session)
+    r = Reminder(id="r1", name="Vitamina", interval_minutes=60, anchor=T0, updated_at=T0)
+    await store.apply(user.id, SyncBatch(reminders=(r,)))
+
+    assert await store.claim_due_reminders(T0 + timedelta(minutes=59)) == []
+    claimed = await store.claim_due_reminders(T0 + timedelta(minutes=61))
+    assert [(sid, rem.id) for sid, rem in claimed if sid == user.id] == [(user.id, "r1")]
+    assert [x for x in await store.claim_due_reminders(T0 + timedelta(minutes=62)) if x[0] == user.id] == []
+
+    # "Hecho": nueva ancla -> el siguiente vencimiento se vuelve a reclamar.
+    done = Reminder(
+        id="r1",
+        name="Vitamina",
+        interval_minutes=60,
+        anchor=T0 + timedelta(minutes=70),
+        updated_at=T0 + timedelta(minutes=70),
+    )
+    await store.apply(user.id, SyncBatch(reminders=(done,)))
+    later = await store.claim_due_reminders(T0 + timedelta(minutes=131))
+    assert [rem.anchor for sid, rem in later if sid == user.id] == [done.anchor]

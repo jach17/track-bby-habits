@@ -88,3 +88,5 @@ class ReminderRow(_SyncedRow, Base):
     name: Mapped[str] = mapped_column(String(100))
     interval_minutes: Mapped[int]
     anchor: Mapped[datetime] = mapped_column(TZ)
+    # Ancla del ciclo cuyo vencimiento ya se avisó por push (solo lo escribe el servidor).
+    due_notified_anchor: Mapped[datetime | None] = mapped_column(TZ)

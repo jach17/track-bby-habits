@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -15,6 +16,9 @@ from app.adapters.http.dependencies import (
 from app.adapters.http.schemas import ErrorResponse
 from app.adapters.http.space_schemas import InviteResponse, JoinRequest, SpaceResponse
 from app.application.spaces import CreateInvite, GetCurrentSpace, JoinSpace, LeaveSpace, RemoveMember
+from app.logging_config import kv
+
+log = logging.getLogger("app.spaces")
 
 router = APIRouter(
     prefix="/spaces",
@@ -37,7 +41,9 @@ async def create_invite(
     user: CurrentUser, uc: Annotated[CreateInvite, Depends(get_create_invite)]
 ) -> InviteResponse:
     """Código de un solo uso, válido 24 h, para que otra cuenta se una al espacio activo."""
-    return InviteResponse.of(await uc.execute(user))
+    invite = await uc.execute(user)
+    log.info("invitación creada %s", kv(space=invite.space_id, expires=invite.expires_at.isoformat()))
+    return InviteResponse.of(invite)
 
 
 @router.post(
@@ -50,6 +56,7 @@ async def join(
 ) -> SpaceResponse:
     """Une la cuenta al espacio del código. Los datos personales se conservan aparte."""
     view = await uc.execute(user, body.code)
+    log.info("unido a espacio %s", kv(from_space=user.space_id, to_space=view.id, members=len(view.members)))
     return SpaceResponse.of(view, user)
 
 
@@ -60,7 +67,9 @@ async def join(
 )
 async def leave(user: CurrentUser, uc: Annotated[LeaveSpace, Depends(get_leave_space)]) -> SpaceResponse:
     """Sale del espacio compartido y vuelve al personal."""
-    return SpaceResponse.of(await uc.execute(user), user)
+    view = await uc.execute(user)
+    log.info("salió de espacio %s", kv(from_space=user.space_id, to_space=view.id))
+    return SpaceResponse.of(view, user)
 
 
 @router.delete(
@@ -72,4 +81,6 @@ async def remove_member(
     member_id: UUID, user: CurrentUser, uc: Annotated[RemoveMember, Depends(get_remove_member)]
 ) -> SpaceResponse:
     """Solo el dueño: saca a un miembro, que vuelve a su espacio personal."""
-    return SpaceResponse.of(await uc.execute(user, member_id), user)
+    view = await uc.execute(user, member_id)
+    log.info("miembro quitado %s", kv(space=view.id, member=member_id))
+    return SpaceResponse.of(view, user)

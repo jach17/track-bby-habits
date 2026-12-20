@@ -83,6 +83,30 @@ final class ReminderStore {
         return false;
     }
 
+    /**
+     * Otro miembro marcó "Hecho" (aviso push): adopta su ancla si es más reciente que la local.
+     * Devuelve true si cambió algo. La app sincroniza después y el servidor ya tiene el mismo valor.
+     */
+    static boolean applyRemoteAnchor(Context context, String id, String anchorIso) {
+        Date remote = QuickStore.parse(anchorIso);
+        if (remote == null) return false;
+        try {
+            JSONArray array = read(context);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject o = array.getJSONObject(i);
+                if (!id.equals(o.optString("id"))) continue;
+                Date local = QuickStore.parse(o.optString("anchor"));
+                if (local != null && !remote.after(local)) return false;
+                o.put("anchor", QuickStore.iso(remote));
+                prefs(context).edit().putString(KEY, array.toString()).commit();
+                return true;
+            }
+        } catch (JSONException ignored) {
+            // se devuelve false
+        }
+        return false;
+    }
+
     /** 480 -> "8 h" · 90 -> "1 h 30 min" · 45 -> "45 min" */
     static String interval(long minutes) {
         long h = minutes / 60, m = minutes % 60;

@@ -15,6 +15,7 @@ from app.adapters.postgres.sync_store import SqlSyncStore
 from app.adapters.postgres.user_repository import SqlUserRepository
 from app.application.auth import GetCurrentUser, LoginUser, RegisterUser
 from app.application.spaces import (
+    BuildChangeNotifications,
     CreateInvite,
     GetCurrentSpace,
     JoinSpace,
@@ -25,7 +26,9 @@ from app.application.spaces import (
     UnregisterDevice,
 )
 from app.application.sync import PullChanges, PushChanges
+from app.domain.sync import AppliedChange
 from app.domain.user import User
+from app.logging_config import kv, request_id_var
 from app.ports.clock import Clock
 from app.ports.security import AppKeyValidator, PasswordHasher, TokenService
 from app.ports.spaces import DeviceTokenRepository, SpaceRepository
@@ -81,6 +84,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     users: Annotated[UserRepository, Depends(get_user_repository)],
     tokens: Annotated[TokenService, Depends(get_token_service)],
@@ -91,7 +95,11 @@ async def get_current_user(
             detail="Falta el token de acceso.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return await GetCurrentUser(users, tokens).execute(credentials.credentials)
+    user = await GetCurrentUser(users, tokens).execute(credentials.credentials)
+    # Para la línea de log de la petición (RequestLoggingMiddleware lee scope["state"]).
+    request.state.user_id = user.id
+    request.state.space_id = user.space_id
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -172,15 +180,32 @@ class SpaceNotifier:
 
     def __init__(self, request: Request) -> None:
         self._state = request.app.state
+        self._request_id = request_id_var.get()  # la tarea corre después: conserva el id de la petición
 
-    async def notify(self, space_id: UUID, exclude_token: str | None) -> None:
+    async def notify(
+        self,
+        space_id: UUID,
+        exclude_token: str | None,
+        changes: tuple[AppliedChange, ...] = (),
+        actor_email: str = "",
+    ) -> None:
+        request_id_var.set(self._request_id)
         messenger = getattr(self._state, "push_messenger", None)
         if messenger is None:
+            _log.debug("push omitido: avisos desactivados %s", kv(space=space_id))
             return
         try:
             async with self._state.sessionmaker() as session:
+                messages = await BuildChangeNotifications(SqlSyncStore(session)).execute(
+                    space_id, changes, actor_email, self._state.clock.now()
+                )
                 uc = NotifySpaceChanged(SqlDeviceTokenRepository(session), messenger)
-                await uc.execute(space_id, exclude_token)
+                sent = await uc.execute(space_id, exclude_token, messages)
+            kinds = ",".join(sorted({m["type"] for m in messages})) or "sync"
+            _log.info(
+                "push avisos %s",
+                kv(space=space_id, kinds=kinds, messages=len(messages) or 1, delivered_devices=sent),
+            )
         except Exception:
             _log.exception("No se pudo avisar por push al espacio %s", space_id)
 

@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query
@@ -14,6 +15,9 @@ from app.adapters.http.schemas import ErrorResponse
 from app.adapters.http.sync_schemas import PullResponse, PushRequest, PushResponse
 from app.application.sync import PullChanges, PushChanges
 from app.domain.spaces import SpaceChanged
+from app.logging_config import kv
+
+log = logging.getLogger("app.sync")
 
 router = APIRouter(
     prefix="/sync",
@@ -37,10 +41,26 @@ async def push(
     """Sube cambios al espacio activo. Idempotente: reenviar el mismo lote no cambia nada (`stale`).
     Si algo cambió, avisa por push a los demás dispositivos del espacio."""
     if body.space_id is not None and body.space_id != user.space_id:
+        log.warning("push a espacio anterior %s", kv(device_space=body.space_id, current_space=user.space_id))
         raise SpaceChanged()
     result = await uc.execute(user.space_id, body.to_domain())
+    log.info(
+        "push %s",
+        kv(
+            types=len(body.activity_types),
+            entries=len(body.entries),
+            reminders=len(body.reminders),
+            deleted=sum(r.deleted for r in [*body.activity_types, *body.entries, *body.reminders]),
+            applied=result.applied,
+            stale=result.stale,
+            rejected=len(result.rejected),
+            revision=result.revision,
+        ),
+    )
+    for r in result.rejected:
+        log.warning("push rechazado %s", kv(kind=r.kind, id=r.id, reason=repr(r.reason)))
     if result.applied > 0:
-        background.add_task(notifier.notify, user.space_id, x_device_token)
+        background.add_task(notifier.notify, user.space_id, x_device_token, result.changes, user.email)
     return PushResponse.of(result)
 
 
@@ -52,4 +72,15 @@ async def pull(
 ) -> PullResponse:
     """Cambios del espacio activo con revisión mayor a `since` (incluye lápidas si since > 0).
     `space_id` permite al dispositivo detectar que la cuenta cambió de espacio."""
-    return PullResponse.of(user.space_id, await uc.execute(user.space_id, since))
+    changes = await uc.execute(user.space_id, since)
+    log.info(
+        "pull %s",
+        kv(
+            since=since,
+            revision=changes.revision,
+            types=len(changes.activity_types),
+            entries=len(changes.entries),
+            reminders=len(changes.reminders),
+        ),
+    )
+    return PullResponse.of(user.space_id, changes)

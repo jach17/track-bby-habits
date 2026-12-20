@@ -1,5 +1,17 @@
+from collections.abc import Iterable
+from datetime import datetime, timedelta
 from uuid import UUID
 
+from app.domain.notifications import (
+    DUE_GRACE,
+    EntryLogged,
+    ReminderDone,
+    actor_name,
+    detect_events,
+    entry_messages,
+    reminder_done_message,
+    reminder_due_message,
+)
 from app.domain.spaces import (
     INVITE_TTL,
     AlreadyInSpace,
@@ -13,9 +25,11 @@ from app.domain.spaces import (
     new_invite_code,
     normalize_invite_code,
 )
+from app.domain.sync import AppliedChange
 from app.domain.user import User
 from app.ports.clock import Clock
 from app.ports.spaces import DeviceTokenRepository, PushMessenger, SpaceRepository
+from app.ports.sync import SyncStore
 
 _CODE_ATTEMPTS = 5
 
@@ -125,17 +139,66 @@ class UnregisterDevice:
 
 
 class NotifySpaceChanged:
-    """Avisa a los dispositivos del espacio que hay cambios, salvo al que los subió."""
+    """Envía mensajes push a los dispositivos del espacio, salvo al que originó el cambio.
+    Sin mensajes visibles manda un aviso silencioso de "hay cambios" para que sincronicen."""
 
     def __init__(self, devices: DeviceTokenRepository, messenger: PushMessenger) -> None:
         self._devices = devices
         self._messenger = messenger
 
-    async def execute(self, space_id: UUID, exclude_token: str | None = None) -> int:
+    async def execute(
+        self, space_id: UUID, exclude_token: str | None = None, messages: list[dict[str, str]] | None = None
+    ) -> int:
         tokens = [t for t in await self._devices.tokens_for_space(space_id) if t != exclude_token]
         if not tokens:
             return 0
-        invalid = await self._messenger.send_sync(tokens)
+        invalid: set[str] = set()
+        for message in messages or [{"type": "sync"}]:
+            invalid.update(await self._messenger.send([t for t in tokens if t not in invalid], message))
         if invalid:
-            await self._devices.delete(invalid)
+            await self._devices.delete(sorted(invalid))
         return len(tokens) - len(invalid)
+
+
+class BuildChangeNotifications:
+    """Mensajes visibles para lo que otro miembro acaba de hacer (registrar actividad, marcar "Hecho")."""
+
+    def __init__(self, store: SyncStore) -> None:
+        self._store = store
+
+    async def execute(
+        self, space_id: UUID, changes: Iterable[AppliedChange], actor_email: str, now: datetime
+    ) -> list[dict[str, str]]:
+        events = detect_events(changes, now)
+        if not events:
+            return []
+        actor = actor_name(actor_email)
+        entries = [e for e in events if isinstance(e, EntryLogged)]
+        types = await self._store.types_by_id(space_id, sorted({e.entry.type_id for e in entries}))
+        messages = entry_messages(entries, types, actor) if entries else []
+        messages += [reminder_done_message(e, actor) for e in events if isinstance(e, ReminderDone)]
+        return messages
+
+
+class NotifyDueReminders:
+    """Avisa a todos los miembros cuando un recordatorio llega a su hora. Cada vencimiento se reclama una
+    sola vez; los que el servidor detecta muy tarde (p. ej. tras estar caído) se reclaman sin avisar."""
+
+    def __init__(
+        self, store: SyncStore, devices: DeviceTokenRepository, messenger: PushMessenger, clock: Clock
+    ):
+        self._store = store
+        self._devices = devices
+        self._messenger = messenger
+        self._clock = clock
+
+    async def execute(self) -> int:
+        now = self._clock.now()
+        notified = 0
+        for space_id, reminder in await self._store.claim_due_reminders(now):
+            due_at = reminder.anchor + timedelta(minutes=reminder.interval_minutes)
+            if now - due_at > DUE_GRACE:
+                continue
+            notify = NotifySpaceChanged(self._devices, self._messenger)
+            notified += await notify.execute(space_id, messages=[reminder_due_message(reminder)])
+        return notified

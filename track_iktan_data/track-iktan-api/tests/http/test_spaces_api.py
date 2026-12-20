@@ -133,3 +133,11 @@ async def test_no_notification_when_nothing_changed(client, ana, notifier):
     await client.post("/sync/push", json={"entries": [ENTRY]}, headers=ana)
     await client.post("/sync/push", json={"entries": [ENTRY]}, headers=ana)  # mismo lote: stale
     assert len(notifier.calls) == 1
+
+
+async def test_push_hands_applied_changes_and_actor_to_the_notifier(client, ana, notifier):
+    await client.post("/sync/push", json={"entries": [ENTRY]}, headers=ana)
+    changes, actor = notifier.changes[-1]
+    assert actor == "ana@example.com"
+    assert [c.after.id for c in changes] == [ENTRY["id"]]
+    assert changes[0].before is None

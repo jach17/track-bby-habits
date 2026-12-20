@@ -23,12 +23,16 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
 
         ReminderStore.Reminder r = ReminderStore.find(context, id);
         // Ignora alarmas viejas: el recordatorio se eliminó o ya se marcó como hecho.
-        if (r != null && r.dueMs() <= System.currentTimeMillis() + 2000) notify(context, r);
+        if (r != null && r.dueMs() <= System.currentTimeMillis() + 2000) show(context, r.id, r.name, r.intervalMinutes);
 
         QuickActionsWidget.updateAll(context); // "faltan" -> "está atrasado por"
     }
 
-    private static void notify(Context context, ReminderStore.Reminder r) {
+    /**
+     * Notificación de recordatorio vencido. La usan la alarma local y el aviso push del servidor con el mismo
+     * id, así que si llegan ambos se ve una sola (y setOnlyAlertOnce evita que suene dos veces).
+     */
+    static void show(Context context, String id, String name, long intervalMinutes) {
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -39,21 +43,22 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
 
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         PendingIntent open = launch == null ? null
-            : PendingIntent.getActivity(context, r.id.hashCode(), launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            : PendingIntent.getActivity(context, id.hashCode(), launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setColor(0xFF7C6BD6)
-            .setContentTitle("⏰ " + r.name)
-            .setContentText("Ya es hora · se repite cada " + ReminderStore.interval(r.intervalMinutes))
+            .setContentTitle("⏰ " + name)
+            .setContentText("Ya es hora · se repite cada " + ReminderStore.interval(intervalMinutes))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .addAction(0, "Hecho", ReminderDoneReceiver.pending(context, r.id));
+            .setOnlyAlertOnce(true)
+            .addAction(0, "Hecho", ReminderDoneReceiver.pending(context, id));
         if (open != null) b.setContentIntent(open);
 
         try {
-            nm.notify(r.id.hashCode(), b.build());
+            nm.notify(id.hashCode(), b.build());
         } catch (SecurityException ignored) {
             // Sin permiso de notificaciones: el widget y la app siguen mostrando el atraso.
         }

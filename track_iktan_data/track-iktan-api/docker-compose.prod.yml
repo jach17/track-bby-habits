@@ -47,6 +47,9 @@ services:
       FORWARDED_ALLOW_IPS: "*"
       # Cuenta de servicio de Firebase (JSON en base64) para avisos push entre dispositivos. Vacío = sin push.
       FIREBASE_SERVICE_ACCOUNT_B64: ${FIREBASE_SERVICE_ACCOUNT_B64:-}
+      # Trazabilidad: DEBUG incluye los healthchecks; json para herramientas de logs.
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
     depends_on:
       migrations:
         condition: service_completed_successfully

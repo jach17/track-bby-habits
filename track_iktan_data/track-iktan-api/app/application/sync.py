@@ -62,6 +62,7 @@ class PushChanges:
             applied=result.applied,
             stale=len(clean) - result.applied,
             rejected=tuple(rejected),
+            changes=result.changes,
         )
 
 

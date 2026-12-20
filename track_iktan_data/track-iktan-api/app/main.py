@@ -8,14 +8,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.http.errors import register_error_handlers
+from app.adapters.http.request_logging import RequestLoggingMiddleware
 from app.adapters.http.routers import auth, devices, health, spaces, sync, users
 from app.adapters.postgres.database import create_engine, create_sessionmaker
+from app.adapters.push.due_reminders import due_reminders_task
 from app.adapters.push.fcm_messenger import FcmMessenger, load_service_account
 from app.adapters.security.app_key_validator import EnvAppKeyValidator
 from app.adapters.security.jwt_token_service import JwtTokenService
 from app.adapters.security.password_hasher import Argon2PasswordHasher
 from app.adapters.system_clock import SystemClock
 from app.config import Settings, load_settings
+from app.logging_config import configure_logging
 
 log = logging.getLogger(__name__)
 
@@ -36,12 +39,14 @@ def _push_messenger(settings: Settings) -> FcmMessenger | None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
+    configure_logging(settings.log_level, settings.log_format)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings.database_url)
         app.state.sessionmaker = create_sessionmaker(engine)
-        yield
+        async with due_reminders_task(app.state):
+            yield
         if app.state.push_messenger is not None:
             await app.state.push_messenger.aclose()
         await engine.dispose()
@@ -64,8 +69,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type", "X-App-Key"],
+        # X-Device-Token lo manda /sync/push; si falta aquí, el preflight responde 400 y la app no sube nada.
+        allow_headers=["Authorization", "Content-Type", "X-App-Key", "X-Device-Token", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
     )
+    # Se agrega después de CORS para envolverlo: también registra los preflight rechazados.
+    app.add_middleware(RequestLoggingMiddleware)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)

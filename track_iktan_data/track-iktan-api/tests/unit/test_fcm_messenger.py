@@ -44,8 +44,10 @@ async def test_sends_data_only_message_and_reports_unregistered_tokens():
     http = httpx.AsyncClient(transport=transport(calls, {"viejo": 404}))
     messenger = FcmMessenger(SA, http)
 
-    invalid = await messenger.send_sync(["tel-1", "viejo"])
-    await messenger.send_sync(["tel-1"])
+    invalid = await messenger.send(["tel-1", "viejo"], {"type": "sync"})
+    await messenger.send(
+        ["tel-1"], {"type": "entry_logged", "title": "🤱 Pecho", "body": "Registrado por ana"}
+    )
 
     assert invalid == ["viejo"]
     oauth = [c for c in calls if c.url.host == "oauth2.googleapis.com"]
@@ -55,12 +57,16 @@ async def test_sends_data_only_message_and_reports_unregistered_tokens():
     assert claims["iss"] == SA["client_email"]
     assert claims["scope"] == "https://www.googleapis.com/auth/firebase.messaging"
 
-    send = next(c for c in calls if c.url.host == "fcm.googleapis.com")
-    assert send.url.path == "/v1/projects/track-iktan-data/messages:send"
-    assert send.headers["Authorization"] == "Bearer ya29.token"
-    message = json.loads(send.content)["message"]
-    assert message["data"] == {"type": "sync"}
-    assert "notification" not in message  # silencioso: no muestra nada al usuario
+    sends = [json.loads(c.content)["message"] for c in calls if c.url.host == "fcm.googleapis.com"]
+    first = next(c for c in calls if c.url.host == "fcm.googleapis.com")
+    assert first.url.path == "/v1/projects/track-iktan-data/messages:send"
+    assert first.headers["Authorization"] == "Bearer ya29.token"
+    assert sends[0]["data"] == {"type": "sync"}
+    assert sends[0]["android"] == {"priority": "high", "collapse_key": "sync"}
+    # Visible: solo datos (la app nativa la muestra) y sin colapsar con otras.
+    assert sends[-1]["data"]["type"] == "entry_logged"
+    assert sends[-1]["android"] == {"priority": "high"}
+    assert all("notification" not in m for m in sends)
 
 
 def test_load_service_account_from_base64():

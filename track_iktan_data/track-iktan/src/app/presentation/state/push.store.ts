@@ -10,9 +10,9 @@ import { SyncStore } from './sync.store';
 type Platform = 'android' | 'ios' | 'web';
 
 /**
- * Avisos push de Firebase: cuando otro dispositivo del espacio sube cambios, el servidor manda un mensaje
- * silencioso ({type: "sync"}) y esta app sincroniza al momento. Con la app cerrada no llega a JavaScript;
- * en ese caso se sincroniza al abrirla (como antes). Solo en Android/iOS.
+ * Avisos push de Firebase: cuando otro miembro del espacio registra algo o marca un recordatorio, o un
+ * recordatorio vence, el servidor manda un mensaje de datos. El código nativo (TrackMessagingService)
+ * muestra la notificación aunque la app esté cerrada; si está abierta, aquí se sincroniza al momento.
  */
 @Injectable({ providedIn: 'root' })
 export class PushStore {
@@ -50,11 +50,16 @@ export class PushStore {
           void this.upload();
         });
         await PushNotifications.addListener('registrationError', (e) => console.warn('[push] registro falló', e));
+        // Con la app abierta: cualquier aviso del servidor (sync, actividad, recordatorios) implica cambios.
+        // La notificación visible ya la mostró el código nativo (TrackMessagingService).
         await PushNotifications.addListener('pushNotificationReceived', (n) => {
-          if (n.data?.['type'] === 'sync') void this.sync.syncNow();
+          if (typeof n.data?.['type'] === 'string') void this.sync.syncNow();
         });
       }
-      // Los mensajes solo de datos no muestran nada, así que no hace falta pedir permiso de notificaciones.
+      // Android 13+: sin este permiso no se ven las notificaciones de actividad compartida ni de recordatorios
+      // (la sincronización funciona igual). Solo se pregunta una vez; si lo niegan, no se insiste.
+      const perm = await PushNotifications.checkPermissions();
+      if (perm.receive === 'prompt') await PushNotifications.requestPermissions();
       if (this.holder.token) await this.upload();
       else await PushNotifications.register();
     } catch (err) {

@@ -37,6 +37,7 @@ class DeviceTokenRepository(Protocol):
 
 
 class PushMessenger(Protocol):
-    async def send_sync(self, tokens: list[str]) -> list[str]:
-        """Envía un mensaje silencioso de "hay cambios". Devuelve los tokens que ya no son válidos."""
+    async def send(self, tokens: list[str], data: dict[str, str]) -> list[str]:
+        """Envía un mensaje de solo datos (la app decide cómo mostrarlo; `type` dice qué es).
+        Devuelve los tokens que ya no son válidos."""
         ...

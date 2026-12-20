@@ -66,11 +66,21 @@ class Rejected:
 
 
 @dataclass(frozen=True, slots=True)
+class AppliedChange:
+    """Registro (registro de actividad o recordatorio) que el servidor aceptó en un push: su versión
+    previa (None si es nuevo) y la nueva. Sirve para detectar eventos que se notifican."""
+
+    before: "ActivityEntry | Reminder | None"
+    after: "ActivityEntry | Reminder"
+
+
+@dataclass(frozen=True, slots=True)
 class ApplyResult:
     """Lo que reporta el almacenamiento: `revision` es la revisión del espacio tras aplicar."""
 
     revision: int
     applied: int
+    changes: tuple[AppliedChange, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +89,7 @@ class PushResult:
     applied: int
     stale: int  # ignorados porque el servidor ya tenía una versión igual o más reciente
     rejected: tuple[Rejected, ...]
+    changes: tuple[AppliedChange, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

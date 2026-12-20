@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
@@ -23,9 +25,13 @@ _STATUS: dict[type[DomainError], int] = {
 }
 
 
+log = logging.getLogger("app.errors")
+
+
 async def _domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)  # noqa: S101
     code = next((c for t, c in _STATUS.items() if isinstance(exc, t)), status.HTTP_400_BAD_REQUEST)
+    log.info("regla de negocio %s %r", type(exc).__name__, exc.message)
     headers = {"WWW-Authenticate": "Bearer"} if isinstance(exc, InvalidToken) else None
     return JSONResponse({"detail": exc.message}, status_code=code, headers=headers)
 

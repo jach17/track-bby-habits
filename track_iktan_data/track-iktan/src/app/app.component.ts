@@ -4,6 +4,7 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { ToastController } from '@ionic/angular/lazy';
 
 import { ActivitiesStore } from './presentation/state/activities.store';
+import { SyncStore } from './presentation/state/sync.store';
 
 @Component({
   selector: 'app-root',
@@ -13,6 +14,7 @@ import { ActivitiesStore } from './presentation/state/activities.store';
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly store = inject(ActivitiesStore);
+  private readonly sync = inject(SyncStore);
   private readonly toastCtrl = inject(ToastController);
   private resumeListener?: PluginListenerHandle;
 
@@ -25,9 +27,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    void this.store.init();
-    // El widget puede haber registrado actividades mientras la app estaba en segundo plano.
-    void App.addListener('resume', () => void this.store.reload()).then((h) => (this.resumeListener = h));
+    // La sincronización arranca cuando los datos locales ya están migrados y sembrados.
+    void this.store.init().then(() => this.sync.start());
+    // El widget puede haber registrado actividades mientras la app estaba en segundo plano:
+    // se muestran de inmediato y luego se sincronizan (también trae lo de otros dispositivos).
+    void App.addListener('resume', () => {
+      void this.store.reload().then(() => this.sync.syncNow());
+    }).then((h) => (this.resumeListener = h));
   }
 
   ngOnDestroy(): void {

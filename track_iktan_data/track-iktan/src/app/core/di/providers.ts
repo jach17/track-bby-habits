@@ -37,6 +37,12 @@ import { HttpAuthRepository } from '../../data/repositories/http-auth.repository
 import { PreferencesSessionRepository } from '../../data/repositories/preferences-session.repository';
 import { AuthRepository } from '../../domain/repositories/auth.repository';
 import { SessionRepository } from '../../domain/repositories/session.repository';
+import { HttpSyncRemote } from '../../data/repositories/http-sync.remote';
+import { PreferencesSyncStateRepository } from '../../data/repositories/preferences-sync-state.repository';
+import { SyncRemote } from '../../domain/repositories/sync-remote.repository';
+import { SyncStateRepository } from '../../domain/repositories/sync-state.repository';
+import { SyncUseCase } from '../../domain/usecases/sync.usecase';
+import { PrepareAccountDataUseCase } from '../../domain/usecases/prepare-account-data.usecase';
 import {
   LoginUseCase, LogoutUseCase, RegisterUseCase, RestoreSessionUseCase,
 } from '../../domain/usecases/auth.usecases';
@@ -92,6 +98,32 @@ export const APP_PROVIDERS: Provider[] = [
   { provide: RegisterUseCase, useFactory: () => new RegisterUseCase(inject(AuthRepository), inject(LoginUseCase)) },
   { provide: LogoutUseCase, useFactory: () => new LogoutUseCase(inject(SessionRepository)) },
   { provide: RestoreSessionUseCase, useFactory: () => new RestoreSessionUseCase(inject(SessionRepository), inject(Clock)) },
+
+  // Sincronización con el backend
+  {
+    provide: PrepareAccountDataUseCase,
+    useFactory: () =>
+      new PrepareAccountDataUseCase(
+        inject(ActivityTypeRepository),
+        inject(ActivityEntryRepository),
+        inject(ReminderRepository),
+        inject(SyncStateRepository),
+      ),
+  },
+  { provide: SyncRemote, useFactory: () => withLogging(new HttpSyncRemote(inject(HttpClient), inject(API_CONFIG)), 'SyncRemote') },
+  { provide: SyncStateRepository, useFactory: () => new PreferencesSyncStateRepository(inject(PreferencesDatasource)) },
+  {
+    provide: SyncUseCase,
+    useFactory: () =>
+      new SyncUseCase(
+        inject(ActivityTypeRepository),
+        inject(ActivityEntryRepository),
+        inject(ReminderRepository),
+        inject(SyncRemote),
+        inject(SyncStateRepository),
+        inject(Clock),
+      ),
+  },
 
   // Casos de uso
   {

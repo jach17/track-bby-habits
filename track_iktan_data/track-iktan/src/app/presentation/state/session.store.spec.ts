@@ -8,6 +8,8 @@ import {
   LoginUseCase, LogoutUseCase, RegisterUseCase, RestoreSessionUseCase,
 } from '../../domain/usecases/auth.usecases';
 import { FakeAuthRepository, FixedClock, InMemorySessionRepository } from '../../testing/fakes';
+import { PrepareAccountDataUseCase } from '../../domain/usecases/prepare-account-data.usecase';
+import { LocalDataReloader } from './local-data-reloader';
 import { HOME_URL, LOGIN_URL, SessionStore } from './session.store';
 
 const valid = (email = 'ana@example.com'): Session => ({
@@ -21,6 +23,8 @@ function setup(saved: Session | null = null) {
   const sessions = new InMemorySessionRepository(saved);
   const login = new LoginUseCase(auth, sessions);
   const navigate = vi.fn().mockResolvedValue(true);
+  const prepare = { execute: vi.fn().mockResolvedValue(false) };
+  const reloader = { reload: vi.fn().mockResolvedValue(true) };
   TestBed.configureTestingModule({
     providers: [
       { provide: Router, useValue: { navigateByUrl: navigate } },
@@ -28,9 +32,11 @@ function setup(saved: Session | null = null) {
       { provide: RegisterUseCase, useValue: new RegisterUseCase(auth, login) },
       { provide: LogoutUseCase, useValue: new LogoutUseCase(sessions) },
       { provide: RestoreSessionUseCase, useValue: new RestoreSessionUseCase(sessions, clock) },
+      { provide: PrepareAccountDataUseCase, useValue: prepare },
+      { provide: LocalDataReloader, useValue: reloader },
     ],
   });
-  return { store: TestBed.inject(SessionStore), events: TestBed.inject(SessionEvents), auth, sessions, navigate };
+  return { store: TestBed.inject(SessionStore), events: TestBed.inject(SessionEvents), auth, sessions, navigate, prepare, reloader };
 }
 
 describe('SessionStore', () => {
@@ -55,6 +61,23 @@ describe('SessionStore', () => {
     expect(sessions.value).not.toBeNull();
     expect(navigate).toHaveBeenCalledWith(HOME_URL, { replaceUrl: true });
     expect(store.busy()).toBe(false);
+  });
+
+  it('al entrar con otra cuenta recarga los datos locales antes de mostrar la app', async () => {
+    const { store, prepare, reloader, navigate } = setup();
+    await store.ready;
+    prepare.execute.mockResolvedValue(true);
+    expect(await store.login({ email: 'ana@example.com', password: 'secreto123' })).toBe(true);
+    expect(prepare.execute).toHaveBeenCalledWith(store.session()!.userId);
+    expect(reloader.reload).toHaveBeenCalled();
+    expect(reloader.reload.mock.invocationCallOrder[0]).toBeLessThan(navigate.mock.invocationCallOrder[0]);
+  });
+
+  it('con la misma cuenta no recarga nada', async () => {
+    const { store, prepare, reloader } = setup();
+    await store.login({ email: 'ana@example.com', password: 'secreto123' });
+    expect(prepare.execute).toHaveBeenCalled();
+    expect(reloader.reload).not.toHaveBeenCalled();
   });
 
   it('login fallido muestra el error y no navega', async () => {

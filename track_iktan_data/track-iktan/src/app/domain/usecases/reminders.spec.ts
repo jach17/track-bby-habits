@@ -13,6 +13,7 @@ class InMemoryReminders extends ReminderRepository {
   async add(r: Reminder) { this.items.push(r); }
   async update(r: Reminder) { this.items = this.items.map((x) => (x.id === r.id ? r : x)); }
   async remove(id: string) { this.items = this.items.filter((x) => x.id !== id); }
+  async replaceAll(r: Reminder[]) { this.items = [...r]; }
 }
 
 const d = (s: string) => new Date(s);

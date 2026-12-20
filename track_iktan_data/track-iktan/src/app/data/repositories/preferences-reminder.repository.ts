@@ -26,6 +26,10 @@ export class PreferencesReminderRepository extends ReminderRepository {
     await this.save((await this.getAll()).filter((r) => r.id !== id));
   }
 
+  replaceAll(reminders: Reminder[]): Promise<void> {
+    return this.save(reminders);
+  }
+
   private save(reminders: Reminder[]): Promise<void> {
     return this.source.write(KEY, reminders.map(ReminderMapper.toDto));
   }

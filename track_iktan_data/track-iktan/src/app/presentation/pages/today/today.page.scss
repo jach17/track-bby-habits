@@ -40,3 +40,7 @@
 .tile-caption { font-size: 12px; opacity: 0.9; }
 
 .today-list { margin-bottom: 0; }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

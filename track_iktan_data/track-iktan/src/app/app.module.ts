@@ -11,6 +11,8 @@ import { environment } from '../environments/environment';
 import { APP_PROVIDERS } from './core/di/providers';
 import { API_CONFIG } from './core/http/api-config';
 import { appKeyInterceptor, authInterceptor, httpErrorInterceptor } from './core/http/interceptors';
+import { ActivitiesStore } from './presentation/state/activities.store';
+import { LocalDataReloader } from './presentation/state/local-data-reloader';
 
 @NgModule({
   declarations: [AppComponent],
@@ -22,6 +24,7 @@ import { appKeyInterceptor, authInterceptor, httpErrorInterceptor } from './core
     // después de que auth vio el 401 original.
     provideHttpClient(withInterceptors([httpErrorInterceptor, appKeyInterceptor, authInterceptor])),
     ...APP_PROVIDERS,
+    { provide: LocalDataReloader, useExisting: ActivitiesStore },
   ],
   bootstrap: [AppComponent],
 })

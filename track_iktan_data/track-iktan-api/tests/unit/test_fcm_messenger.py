@@ -73,3 +73,23 @@ def test_load_service_account_from_base64():
         load_service_account(
             base64.b64encode(json.dumps({"project_id": "x", "client_email": "y"}).encode()).decode()
         )
+
+
+def test_load_service_account_accepts_raw_json_and_quotes():
+    raw = json.dumps(SA)
+    assert load_service_account(raw)["client_email"] == SA["client_email"]
+    b64 = base64.b64encode(raw.encode()).decode()
+    assert load_service_account(f'"{b64}"')["project_id"] == "track-iktan-data"
+
+
+def test_load_service_account_rejects_literal_shell_command_with_clear_message():
+    with pytest.raises(ValueError, match=r"comando \$\(base64"):
+        load_service_account("$(base64 -i clave.json | tr -d '\\n')")
+
+
+def test_bad_firebase_key_does_not_prevent_startup(settings, caplog):
+    from app.main import create_app
+
+    app = create_app(settings.model_copy(update={"firebase_service_account_b64": "$(base64 -i clave.json)"}))
+    assert app.state.push_messenger is None
+    assert "Avisos push desactivados" in caplog.text

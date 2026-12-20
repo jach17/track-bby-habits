@@ -21,11 +21,20 @@ _GRANT = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 _MAX_CONCURRENCY = 10
 
 
-def load_service_account(b64_json: str) -> dict[str, Any] | None:
-    """La cuenta de servicio llega como JSON en base64 (una sola línea en el .env). Vacío = sin push."""
-    if not b64_json.strip():
+def load_service_account(raw: str) -> dict[str, Any] | None:
+    """Cuenta de servicio de Firebase: JSON en base64 (una línea en el .env) o el JSON tal cual.
+    Vacío = sin push. Lanza ValueError con un mensaje claro si el valor no es válido."""
+    value = raw.strip().strip("'\"")
+    if not value:
         return None
-    info = json.loads(base64.b64decode(b64_json))
+    try:
+        text = value if value.startswith("{") else base64.b64decode(value, validate=True).decode("utf-8")
+        info = json.loads(text)
+    except (ValueError, UnicodeDecodeError) as exc:  # binascii.Error y JSONDecodeError son ValueError
+        hint = " (¿quedó el comando $(base64 ...) literal en el .env?)" if "$(" in value else ""
+        raise ValueError(f"FIREBASE_SERVICE_ACCOUNT_B64 no es un JSON en base64 válido{hint}") from exc
+    if not isinstance(info, dict):
+        raise ValueError("FIREBASE_SERVICE_ACCOUNT_B64 debe contener un objeto JSON")
     missing = {"project_id", "client_email", "private_key"} - info.keys()
     if missing:
         raise ValueError(f"Cuenta de servicio de Firebase incompleta: faltan {sorted(missing)}")

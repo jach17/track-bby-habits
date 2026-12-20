@@ -1,5 +1,6 @@
 """Composition root. Arranque: `uvicorn app.main:create_app --factory`."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,6 +16,22 @@ from app.adapters.security.jwt_token_service import JwtTokenService
 from app.adapters.security.password_hasher import Argon2PasswordHasher
 from app.adapters.system_clock import SystemClock
 from app.config import Settings, load_settings
+
+log = logging.getLogger(__name__)
+
+
+def _push_messenger(settings: Settings) -> FcmMessenger | None:
+    """Los avisos push son opcionales: una clave mal configurada se reporta pero no tumba la API."""
+    try:
+        service_account = load_service_account(settings.firebase_service_account_b64)
+    except ValueError as exc:
+        log.error("Avisos push desactivados: %s", exc)
+        return None
+    if service_account is None:
+        log.info("Avisos push desactivados: FIREBASE_SERVICE_ACCOUNT_B64 vacío")
+        return None
+    log.info("Avisos push activos para el proyecto %s", service_account["project_id"])
+    return FcmMessenger(service_account)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,8 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.app_key_validator = EnvAppKeyValidator(settings.app_keys)
     app.state.clock = SystemClock()
-    service_account = load_service_account(settings.firebase_service_account_b64)
-    app.state.push_messenger = FcmMessenger(service_account) if service_account else None
+    app.state.push_messenger = _push_messenger(settings)
 
     app.add_middleware(
         CORSMiddleware,

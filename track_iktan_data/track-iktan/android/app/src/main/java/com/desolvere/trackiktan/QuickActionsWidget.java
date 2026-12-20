@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -21,7 +21,7 @@ import java.util.List;
 
 /** Widget de pantalla de inicio: registra actividades sin abrir la app. */
 public class QuickActionsWidget extends AppWidgetProvider {
-    static final String ACTION_TAP = "com.devsolutions.trackiktan.widget.TAP";
+    static final String ACTION_TAP = "com.desolvere.trackiktan.widget.TAP";
     private static final String EXTRA_TYPE = "typeId";
     private static final String EXTRA_OPTION = "option";
     private static final String EXTRA_KIND = "kind";

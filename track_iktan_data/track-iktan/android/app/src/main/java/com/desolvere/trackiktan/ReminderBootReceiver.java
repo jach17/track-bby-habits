@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

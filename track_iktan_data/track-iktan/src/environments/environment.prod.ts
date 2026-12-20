@@ -1,8 +1,8 @@
 export const environment = {
   production: true,
   api: {
-    // TODO: URL pública (HTTPS) del backend cuando se despliegue.
-    baseUrl: 'https://api.track-iktan.example',
-    appKey: 'replace-with-production-app-key',
+    baseUrl: 'https://track-iktan-data.desolvere.com',
+    // Preprod: coincide con APP_KEYS del VPS. Cambiar ambos al pasar a producción.
+    appKey: 'dev-app-key',
   },
 };

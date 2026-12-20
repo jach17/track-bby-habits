@@ -1,6 +1,7 @@
 import { ActivityEntry } from '../models/activity-entry.model';
 import { ActivityMode, ActivityType } from '../models/activity-type.model';
 import { DomainError } from '../errors/domain-error';
+import { parseCsv } from '../rules/csv';
 import { resolvePastTiming } from '../rules/past-timing';
 import { ActivityEntryRepository } from '../repositories/activity-entry.repository';
 import { ActivityTypeRepository } from '../repositories/activity-type.repository';
@@ -8,7 +9,7 @@ import { Clock } from '../services/clock';
 import { IdGenerator } from '../services/id-generator';
 
 export interface ImportRowError {
-  /** Posición 1-based dentro de "activities". */
+  /** JSON: posición 1-based dentro de "activities". CSV: número de línea del archivo (el encabezado es la 1). */
   row: number;
   message: string;
 }
@@ -39,6 +40,16 @@ export interface ImportResult {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/;
+const CSV_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CSV_TIME_RE = /^(\d{1,2}):(\d{2})(?::\d{2})?$/;
+const CSV_DATETIME_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2}(?::\d{2})?)$/;
+
+/** Columnas del CSV que genera ExportHistoryCsvUseCase ("Duración (min)" se ignora: se deriva de inicio y fin). */
+const CSV_COLUMNS = { fecha: 'Fecha', inicio: 'Inicio', fin: 'Fin', categoria: 'Categoría', opcion: 'Opción', nota: 'Nota' } as const;
+type CsvColumn = keyof typeof CSV_COLUMNS;
+const REQUIRED_CSV_COLUMNS: CsvColumn[] = ['fecha', 'inicio', 'categoria'];
+/** Marca una fila CSV que no se pudo interpretar; se reporta como error de esa fila. */
+const CSV_ROW_ERROR = '__csvError';
 const DEFAULT_ICON = '⭐';
 
 interface Working {
@@ -49,7 +60,8 @@ interface Working {
 }
 
 /**
- * Importa actividades desde el texto de un JSON escrito a mano:
+ * Importa actividades desde un CSV exportado por la app (Fecha, Inicio, Fin, Duración, Categoría, Opción, Nota)
+ * o desde el texto de un JSON escrito a mano:
  *   {
  *     "types": [ { "name": "Medicamento", "icon": "💊", "mode": "instant", "options": ["Cedax"] } ],   // opcional
  *     "activities": [
@@ -62,7 +74,8 @@ interface Working {
  * - Categorías desconocidas se crean (modo "span" si alguna fila trae `end`, si no "instant").
  * - Opciones desconocidas se agregan a su categoría.
  * - Las filas inválidas se reportan sin detener el resto; no crean categorías ni opciones.
- * - Re-importar el mismo archivo no duplica registros.
+ * - Re-importar el mismo archivo no duplica registros (se compara al minuto, que es la precisión del CSV).
+ *   Filas idénticas dentro del archivo se respetan: se importan tantas como falten respecto a lo ya guardado.
  * Se hace en dos pasos (`plan` y `apply`) para poder confirmar antes de guardar.
  */
 export class ImportActivitiesUseCase {
@@ -73,12 +86,12 @@ export class ImportActivitiesUseCase {
     private readonly ids: IdGenerator,
   ) {}
 
-  async execute(jsonText: string): Promise<ImportResult> {
-    return this.apply(await this.plan(jsonText));
+  async execute(text: string): Promise<ImportResult> {
+    return this.apply(await this.plan(text));
   }
 
-  async plan(jsonText: string): Promise<ImportPlan> {
-    const { declared, rows } = this.parse(jsonText);
+  async plan(text: string): Promise<ImportPlan> {
+    const { declared, rows, firstRow } = this.parse(text);
     const now = this.clock.now();
 
     const working = new Map<string, Working>();
@@ -121,14 +134,18 @@ export class ImportActivitiesUseCase {
     const planned: ActivityEntry[] = [];
     const errors: ImportRowError[] = [];
     let duplicates = 0;
-    const seen = new Set<string>();
-    const existing = await this.entries.getAll();
-    for (const e of existing) seen.add(this.key(e.typeId, e.option, e.start, e.end));
+    // Cuántos registros ya guardados tiene cada clave: cada fila igual del archivo "consume" uno.
+    const existingCount = new Map<string, number>();
+    for (const e of await this.entries.getAll()) {
+      const k = this.key(e.typeId, e.option, e.start, e.end);
+      existingCount.set(k, (existingCount.get(k) ?? 0) + 1);
+    }
 
     for (const [i, raw] of rows.entries()) {
-      const row = i + 1;
+      const row = i + firstRow;
       try {
         const r = this.asRecord(raw, 'La fila');
+        if (typeof r[CSV_ROW_ERROR] === 'string') throw new DomainError(r[CSV_ROW_ERROR]);
         const typeName = this.str(r['type'], 'type');
         const optionRaw = r['option'] == null ? null : this.str(r['option'], 'option');
         const start = this.date(r['start'], 'start');
@@ -158,11 +175,12 @@ export class ImportActivitiesUseCase {
         const option = optionEff ? this.addOption(w, optionEff) : null;
 
         const k = this.key(w.type.id, option, start, finish);
-        if (seen.has(k)) {
+        const remaining = existingCount.get(k) ?? 0;
+        if (remaining > 0) {
+          existingCount.set(k, remaining - 1);
           duplicates++;
           continue;
         }
-        seen.add(k);
         planned.push({ id: this.ids.next(), typeId: w.type.id, option, start, end: finish, ...(note ? { note } : {}) });
       } catch (err) {
         if (!(err instanceof DomainError)) throw err;
@@ -204,7 +222,71 @@ export class ImportActivitiesUseCase {
     return option;
   }
 
-  private parse(text: string): { declared: unknown[]; rows: unknown[] } {
+  private parse(text: string): { declared: unknown[]; rows: unknown[]; firstRow: number } {
+    const clean = text.replace(/^\uFEFF/, '').trim();
+    if (!clean) throw new DomainError('El archivo está vacío.');
+    if (clean.startsWith('{') || clean.startsWith('[')) return { ...this.parseJson(clean), firstRow: 1 };
+    return { declared: [], rows: this.parseCsvRows(clean), firstRow: 2 };
+  }
+
+  /** Convierte cada línea del CSV al mismo formato de fila que el JSON ({type, option, start, end, note}). */
+  private parseCsvRows(text: string): unknown[] {
+    const [header, ...lines] = parseCsv(text);
+    const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const index = new Map<CsvColumn, number>();
+    for (const col of Object.keys(CSV_COLUMNS) as CsvColumn[]) {
+      const at = (header ?? []).findIndex((h) => norm(h) === col);
+      if (at >= 0) index.set(col, at);
+    }
+    const missing = REQUIRED_CSV_COLUMNS.filter((c) => !index.has(c));
+    if (missing.length > 0) {
+      throw new DomainError(
+        `El archivo no es un JSON ni un CSV de historial válido (faltan columnas: ${missing.map((c) => CSV_COLUMNS[c]).join(', ')}).`,
+      );
+    }
+    if (lines.length === 0) throw new DomainError('El archivo no contiene actividades.');
+
+    return lines.map((cells) => {
+      const get = (c: CsvColumn) => {
+        const at = index.get(c);
+        const v = at === undefined ? '' : (cells[at] ?? '').trim();
+        return v === '' ? null : v;
+      };
+      try {
+        const day = get('fecha');
+        const type = get('categoria');
+        if (!type) throw new DomainError('Falta la Categoría.');
+        if (!day || !CSV_DAY_RE.test(day)) throw new DomainError('La Fecha debe tener formato AAAA-MM-DD.');
+        const fin = get('fin');
+        return {
+          type,
+          option: get('opcion'),
+          start: this.csvDateTime(day, get('inicio'), 'Inicio'),
+          end: fin === null ? null : this.csvDateTime(day, fin, 'Fin'),
+          note: get('nota'),
+        };
+      } catch (err) {
+        if (!(err instanceof DomainError)) throw err;
+        return { [CSV_ROW_ERROR]: err.message };
+      }
+    });
+  }
+
+  /** "HH:mm" se toma del día de "Fecha"; "Fin" puede traer su propia fecha ("AAAA-MM-DD HH:mm") si termina otro día. */
+  private csvDateTime(day: string, value: string | null, field: string): string {
+    if (value === null) throw new DomainError(`Falta la hora de ${field}.`);
+    const full = CSV_DATETIME_RE.exec(value);
+    if (full) return `${full[1]}T${this.pad(full[2])}`;
+    if (CSV_TIME_RE.test(value)) return `${day}T${this.pad(value)}`;
+    throw new DomainError(`${field} debe tener formato HH:mm o AAAA-MM-DD HH:mm.`);
+  }
+
+  /** "9:05" -> "09:05" (conserva segundos si los hay). */
+  private pad(time: string): string {
+    return /^\d:/.test(time) ? `0${time}` : time;
+  }
+
+  private parseJson(text: string): { declared: unknown[]; rows: unknown[] } {
     let data: unknown;
     try {
       data = JSON.parse(text);
@@ -258,7 +340,9 @@ export class ImportActivitiesUseCase {
     return d;
   }
 
+  /** Clave de duplicado al minuto: el CSV no guarda segundos, los registros tomados en vivo sí. */
   private key(typeId: string, option: string | null, start: Date, end: Date | null): string {
-    return `${typeId}|${option ?? ''}|${start.getTime()}|${end?.getTime() ?? ''}`;
+    const min = (d: Date) => Math.floor(d.getTime() / 60_000);
+    return `${typeId}|${option ?? ''}|${min(start)}|${end ? min(end) : ''}`;
   }
 }

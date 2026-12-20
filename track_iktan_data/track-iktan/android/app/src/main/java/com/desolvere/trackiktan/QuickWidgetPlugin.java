@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;

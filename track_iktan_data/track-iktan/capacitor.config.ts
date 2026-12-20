@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.devsolutions.trackiktan',
-  appName: 'track-iktan',
+  appId: 'com.desolvere.trackiktan',
+  appName: 'Track Iktan',
   webDir: 'www'
 };
 

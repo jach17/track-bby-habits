@@ -71,6 +71,34 @@ app/
 db/changelog/    changesets de Liquibase (SQL anotado con rollback)
 ```
 
+## Deploy en VPS (Docker Hub)
+
+Se publican dos imágenes multi-arquitectura (amd64 + arm64): `track-iktan-api` y `track-iktan-migrations`
+(Liquibase con los changesets incluidos). El VPS no necesita el código fuente.
+
+**Publicar** (desde tu máquina, con `docker login` hecho):
+
+```bash
+DOCKERHUB_USER=<usuario> scripts/release.sh          # tag = SHA corto del commit, además de latest
+DOCKERHUB_USER=<usuario> scripts/release.sh v1.0.0   # o un tag explícito
+```
+
+**Primera vez en el VPS:**
+
+```bash
+mkdir ~/track-iktan && cd ~/track-iktan
+# copia docker-compose.prod.yml como docker-compose.yml y .env.prod.example como .env (llena los secretos)
+docker login                     # solo si los repos de Docker Hub son privados
+docker compose up -d --wait
+```
+
+**Cada deploy:** `docker compose pull && docker compose up -d --wait`. El `.env` no se toca.
+Para fijar versión o hacer rollback, cambia `IMAGE_TAG` en el `.env`.
+
+En producción Postgres no expone puertos y la API solo escucha en `127.0.0.1:8081`. El nginx del host
+termina TLS para `https://track-iktan-data.desolvere.com` (config en `deploy/nginx/`, certificado con
+`sudo certbot --nginx -d track-iktan-data.desolvere.com`).
+
 ## Migraciones
 
 Agrega un archivo `db/changelog/changes/NNN-descripcion.sql` con `--changeset track-iktan:NNN-descripcion`

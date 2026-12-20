@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -10,7 +10,7 @@ import android.widget.Toast;
 
 /** "Hecho" desde el widget o desde la notificación: reinicia la cuenta del recordatorio. */
 public class ReminderDoneReceiver extends BroadcastReceiver {
-    static final String ACTION_DONE = "com.devsolutions.trackiktan.reminder.DONE";
+    static final String ACTION_DONE = "com.desolvere.trackiktan.reminder.DONE";
     static final String EXTRA_ID = "reminderId";
 
     static PendingIntent pending(Context context, String id) {

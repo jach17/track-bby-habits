@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.Manifest;
 import android.os.Build;

@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package com.desolvere.trackiktan;
 
 import static org.junit.Assert.*;
 

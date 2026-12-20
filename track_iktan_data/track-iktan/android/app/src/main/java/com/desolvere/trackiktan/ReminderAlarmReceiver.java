@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;

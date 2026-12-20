@@ -1,4 +1,4 @@
-package com.devsolutions.trackiktan;
+package com.desolvere.trackiktan;
 
 import android.app.AlarmManager;
 import android.app.NotificationManager;
@@ -18,7 +18,7 @@ import java.util.Set;
  * redibuja el widget (que pasa de "faltan" a "está atrasado por").
  */
 final class ReminderAlarms {
-    static final String ACTION_ALARM = "com.devsolutions.trackiktan.reminder.ALARM";
+    static final String ACTION_ALARM = "com.desolvere.trackiktan.reminder.ALARM";
     private static final String NATIVE_PREFS = "TrackIktanNative";
     private static final String KEY_SCHEDULED = "scheduled_reminder_ids";
 

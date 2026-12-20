@@ -332,6 +332,102 @@ describe('ImportActivitiesUseCase con categorías separadas', () => {
   });
 });
 
+describe('ImportActivitiesUseCase desde CSV', () => {
+  // Mismo formato que genera ExportHistoryCsvUseCase (BOM, CRLF, encabezado en español).
+  const HEADER = 'Fecha,Inicio,Fin,Duración (min),Categoría,Opción,Nota';
+  const csv = (...lines: string[]) => '﻿' + [HEADER, ...lines].join('\r\n') + '\r\n';
+
+  function build() {
+    const { types, entries, clock, ids } = setup();
+    return { types, entries, clock, ids, uc: new ImportActivitiesUseCase(types, entries, clock, ids) };
+  }
+
+  it('importa el historial exportado: categorías nuevas, opciones, span de varios días y pañales', async () => {
+    const { types, entries, uc } = build();
+    const r = await uc.execute(csv(
+      '2025-12-10,21:17,,,Pecho,,',
+      '2025-12-10,21:23,2025-12-13 00:33,3070,Vigilia,,',
+      '2025-12-10,21:38,,,Reflujo,Regresa leche,',
+      '2025-12-11,00:24,,,Popó,,',
+      '2025-12-11,00:24,,,Pipí,,',
+      '2025-12-11,08:00,,,Alimento,Fórmula,"60 ml, tibia"',
+      '2025-12-11,13:00,14:30,90,Siesta,,',
+    ));
+
+    expect(r.errors).toEqual([]);
+    expect(r.imported).toBe(7);
+    expect(r.createdTypes).toEqual(['Pecho', 'Vigilia', 'Reflujo', 'Popó', 'Pipí']);
+
+    const byName = (n: string) => types.items.find((t) => t.name === n)!;
+    expect(byName('Vigilia').mode).toBe('span');
+    expect(byName('Pecho').mode).toBe('instant');
+    expect(byName('Reflujo').options).toEqual(['Regresa leche']);
+
+    const vigilia = entries.items.find((e) => e.typeId === byName('Vigilia').id)!;
+    expect(vigilia.start).toEqual(new Date('2025-12-10T21:23'));
+    expect(vigilia.end).toEqual(new Date('2025-12-13T00:33'));
+    expect(entries.items.find((e) => e.typeId === 'nap')!.end).toEqual(new Date('2025-12-11T14:30'));
+    expect(entries.items.find((e) => e.typeId === 'feeding')).toMatchObject({ option: 'Fórmula', note: '60 ml, tibia' });
+  });
+
+  it('respeta filas repetidas del archivo y no duplica al re-importarlo', async () => {
+    const { entries, uc } = build();
+    const file = csv('2025-12-11,12:31,,,Pecho,,', '2025-12-11,12:31,,,Pecho,,', '2025-12-11,12:40,,,Pipí,,');
+    expect((await uc.execute(file)).imported).toBe(3);
+
+    const again = await uc.execute(file);
+    expect(again.imported).toBe(0);
+    expect(again.duplicates).toBe(3);
+    expect(entries.items.length).toBe(3);
+  });
+
+  it('reconoce como duplicado un registro tomado en vivo (con segundos) al importar su exportación', async () => {
+    const { entries, uc } = build();
+    entries.items = [{ id: 'x', typeId: 'feeding', option: 'Pecho', start: new Date('2025-12-11T08:15:42'), end: new Date('2025-12-11T08:15:42') }];
+    const r = await uc.execute(csv('2025-12-11,08:15,,,Alimento,Pecho,'));
+    expect(r.imported).toBe(0);
+    expect(r.duplicates).toBe(1);
+  });
+
+  it('ida y vuelta: lo exportado se puede importar en otro dispositivo', async () => {
+    const source = build();
+    source.entries.items = [
+      { id: '1', typeId: 'feeding', option: 'Pecho', start: new Date('2025-12-30T08:00'), end: new Date('2025-12-30T08:00'), note: '=raro, "x"' },
+      { id: '2', typeId: 'nap', option: null, start: new Date('2025-12-30T23:30'), end: new Date('2025-12-31T01:10') },
+    ];
+    const exporter = new CapturingExporter();
+    await new ExportHistoryCsvUseCase(source.types, source.entries, exporter, source.clock).execute();
+
+    const target = build();
+    const r = await target.uc.execute(exporter.files[0].content);
+    expect(r.errors).toEqual([]);
+    expect(target.entries.items.map(({ typeId, option, start, end, note }) => ({ typeId, option, start, end, note })))
+      .toEqual(source.entries.items.map(({ typeId, option, start, end, note }) => ({ typeId, option, start, end, note })));
+  });
+
+  it('acepta ";" como separador (Excel en español) y reporta errores con el número de línea', async () => {
+    const { uc } = build();
+    const r = await uc.execute([
+      'Fecha;Inicio;Fin;Duración (min);Categoría;Opción;Nota',
+      '2025-12-11;9:05;;;Pecho;;',
+      '11/12/2025;09:05;;;Pecho;;',
+      '2025-12-11;;;;Pecho;;',
+      '2025-12-11;10:00;;;;;',
+      '2025-12-11;13:00;;;Siesta;;',
+    ].join('\n'));
+    expect(r.imported).toBe(1);
+    expect(r.errors.map((e) => e.row)).toEqual([3, 4, 5, 6]);
+    expect(r.errors[0].message).toContain('Fecha');
+  });
+
+  it('rechaza archivos que no son ni JSON ni CSV de historial', async () => {
+    const { uc } = build();
+    await expect(uc.execute('nombre,edad\nAna,3')).rejects.toThrow(/faltan columnas/);
+    await expect(uc.execute(HEADER + '\r\n')).rejects.toBeInstanceOf(DomainError);
+    await expect(uc.execute('  ')).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
 describe('UpdateActivityTypeUseCase', () => {
   const entry = (id: string, option: string | null): ActivityEntry => ({
     id, typeId: 'feeding', option, start: new Date('2025-12-30T08:00:00'), end: new Date('2025-12-30T08:00:00'),

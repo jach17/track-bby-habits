@@ -1,0 +1,61 @@
+# Compose para el VPS: solo usa imágenes publicadas en Docker Hub (no necesita el código fuente).
+# Copia este archivo al VPS como docker-compose.yml junto a un .env (ver .env.prod.example).
+name: track-iktan
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-iktan}
+      POSTGRES_USER: ${POSTGRES_USER:-iktan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    # Sin "ports": Postgres solo es accesible dentro de la red de Docker.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Aplica los changesets pendientes y termina. La API no arranca hasta que esto salga con éxito.
+  # Sin "restart" a propósito: es un job de una sola ejecución; con unless-stopped se relanzaría en bucle.
+  migrations:
+    image: ${DOCKERHUB_USER:?Falta DOCKERHUB_USER en .env}/track-iktan-migrations:${IMAGE_TAG:-latest}
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - --url=jdbc:postgresql://db:5432/${POSTGRES_DB:-iktan}
+      - --username=${POSTGRES_USER:-iktan}
+      - --password=${POSTGRES_PASSWORD}
+      - --changelog-file=changelog/db.changelog-master.yaml
+      - update
+
+  api:
+    image: ${DOCKERHUB_USER}/track-iktan-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-iktan}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-iktan}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      APP_KEYS: ${APP_KEYS:?Falta APP_KEYS en .env}
+      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-43200}
+      CORS_ORIGINS: ${CORS_ORIGINS:-capacitor://localhost,https://localhost,http://localhost}
+      # uvicorn (--proxy-headers) solo confía en X-Forwarded-* de 127.0.0.1 por defecto, pero dentro del
+      # contenedor nginx llega desde el gateway de Docker. Seguro porque el puerto solo escucha en localhost.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    # Solo localhost: el nginx del host termina TLS y hace proxy_pass a http://127.0.0.1:8081.
+    ports:
+      - "127.0.0.1:8081:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:

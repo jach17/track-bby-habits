@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "598097812045",
+    "project_id": "track-iktan-data",
+    "storage_bucket": "track-iktan-data.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:598097812045:android:9d25ac83f9bdb236391a04",
+        "android_client_info": {
+          "package_name": "com.desolvere.trackiktan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOq3OqAfTTfJG5xfSEIJ2CkqcTwN0A804"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

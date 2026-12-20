@@ -159,10 +159,10 @@ export class ActivitiesStore {
   }
 
   /** Analiza el archivo sin guardar nada. null si es inválido (el error queda en `error`). */
-  async previewImport(jsonText: string): Promise<ImportPlan | null> {
+  async previewImport(text: string): Promise<ImportPlan | null> {
     let plan: ImportPlan | null = null;
     await this.run(async () => {
-      plan = await this.importUc.plan(jsonText);
+      plan = await this.importUc.plan(text);
     });
     return plan;
   }

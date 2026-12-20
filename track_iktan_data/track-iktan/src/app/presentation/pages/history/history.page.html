@@ -5,7 +5,7 @@
       <ion-button aria-label="Exportar a CSV" (click)="dialogs.exportCsv()">
         <ion-icon slot="icon-only" name="download-outline" />
       </ion-button>
-      <ion-button aria-label="Importar JSON" (click)="fileInput.click()">
+      <ion-button aria-label="Importar historial (CSV o JSON)" (click)="fileInput.click()">
         <ion-icon slot="icon-only" name="cloud-upload-outline" />
       </ion-button>
       <ion-button aria-label="Registrar actividad pasada" (click)="dialogs.openPastActivity()">
@@ -16,7 +16,7 @@
 </ion-header>
 
 <ion-content>
-  <input #fileInput type="file" accept=".json,application/json" hidden (change)="onFileSelected($event)" />
+  <input #fileInput type="file" accept=".csv,.json,text/csv,text/comma-separated-values,application/json,text/plain" hidden (change)="onFileSelected($event)" />
 
   <div class="filters">
     <ion-chip [outline]="selectedTypeId() !== null" color="primary" (click)="selectedTypeId.set(null)">

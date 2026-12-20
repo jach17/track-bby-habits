@@ -1,7 +1,9 @@
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { httpErrorInterceptor } from '../../core/http/interceptors';
+import { SpaceChangedError } from '../../domain/errors/space-changed-error';
 import { HttpSyncRemote } from './http-sync.remote';
 
 const API = 'http://api.test';
@@ -9,7 +11,7 @@ const T = new Date('2026-12-19T10:00:00Z');
 
 function setup() {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-  const remote = new HttpSyncRemote(TestBed.inject(HttpClient), { baseUrl: API, appKey: 'k' });
+  const remote = new HttpSyncRemote(TestBed.inject(HttpClient), { baseUrl: API, appKey: 'k' }, () => 'tok-fcm');
   return { remote, ctrl: TestBed.inject(HttpTestingController) };
 }
 
@@ -32,11 +34,13 @@ describe('HttpSyncRemote', () => {
         { id: 'r1', data: { id: 'r1', name: 'Vitamina', intervalMinutes: 60, anchor: T }, updatedAt: T },
         { id: 'r2', data: null, updatedAt: T },
       ],
-    });
+    }, 'space-1');
 
     const req = ctrl.expectOne(`${API}/sync/push`);
     expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('X-Device-Token')).toBe('tok-fcm');
     expect(req.request.body).toEqual({
+      space_id: 'space-1',
       activity_types: [
         { id: 'default-nap', updated_at: T.toISOString(), deleted: false, name: 'Siesta', icon: '😴', mode: 'span', options: [] },
       ],
@@ -61,6 +65,7 @@ describe('HttpSyncRemote', () => {
 
     const req = ctrl.expectOne((r) => r.url === `${API}/sync/pull` && r.params.get('since') === '5');
     req.flush({
+      space_id: 'space-1',
       revision: 9,
       activity_types: [],
       entries: [
@@ -71,6 +76,7 @@ describe('HttpSyncRemote', () => {
     });
 
     expect(await pending).toEqual({
+      spaceId: 'space-1',
       revision: 9,
       types: [],
       entries: [
@@ -83,5 +89,22 @@ describe('HttpSyncRemote', () => {
       ],
       reminders: [],
     });
+  });
+});
+
+describe('HttpSyncRemote con espacios', () => {
+  it('push: un 409 significa que la cuenta cambió de espacio', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(withInterceptors([httpErrorInterceptor])), provideHttpClientTesting()],
+    });
+    const remote = new HttpSyncRemote(TestBed.inject(HttpClient), { baseUrl: API, appKey: 'k' });
+    const ctrl = TestBed.inject(HttpTestingController);
+    const pending = remote.push({ types: [], entries: [], reminders: [] }, 'viejo');
+
+    const req = ctrl.expectOne(`${API}/sync/push`);
+    expect(req.request.headers.has('X-Device-Token')).toBe(false);
+    req.flush({ detail: 'Tu cuenta cambió de espacio; vuelve a sincronizar.' }, { status: 409, statusText: 'Conflict' });
+
+    await expect(pending).rejects.toBeInstanceOf(SpaceChangedError);
   });
 });

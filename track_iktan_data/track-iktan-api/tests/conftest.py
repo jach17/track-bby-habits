@@ -5,10 +5,26 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.adapters.http.dependencies import get_clock, get_password_hasher, get_sync_store, get_user_repository
+from app.adapters.http.dependencies import (
+    get_clock,
+    get_device_repository,
+    get_password_hasher,
+    get_space_notifier,
+    get_space_repository,
+    get_sync_store,
+    get_user_repository,
+)
 from app.config import Settings
 from app.main import create_app
-from tests.fakes import FakePasswordHasher, FixedClock, InMemorySyncStore, InMemoryUserRepository
+from tests.fakes import (
+    FakePasswordHasher,
+    FixedClock,
+    InMemoryDeviceTokenRepository,
+    InMemorySpaceRepository,
+    InMemorySyncStore,
+    InMemoryUserRepository,
+    RecordingNotifier,
+)
 
 APP_KEY = "test-app-key"
 
@@ -17,6 +33,7 @@ APP_KEY = "test-app-key"
 def settings() -> Settings:
     return Settings(
         jwt_secret="x" * 48,
+        jwt_expires_minutes=60,  # explícito: no depender del .env local
         app_keys=[APP_KEY],
         cors_origins=["http://localhost:8100"],
         database_url="postgresql+asyncpg://unused/unused",
@@ -40,8 +57,29 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture
+def spaces(users: InMemoryUserRepository) -> InMemorySpaceRepository:
+    return InMemorySpaceRepository(users)
+
+
+@pytest.fixture
+def devices(users: InMemoryUserRepository) -> InMemoryDeviceTokenRepository:
+    return InMemoryDeviceTokenRepository(users)
+
+
+@pytest.fixture
+def notifier() -> RecordingNotifier:
+    return RecordingNotifier()
+
+
+@pytest.fixture
 def app(
-    settings: Settings, users: InMemoryUserRepository, sync_store: InMemorySyncStore, clock: FixedClock
+    settings: Settings,
+    users: InMemoryUserRepository,
+    sync_store: InMemorySyncStore,
+    clock: FixedClock,
+    spaces: InMemorySpaceRepository,
+    devices: InMemoryDeviceTokenRepository,
+    notifier: RecordingNotifier,
 ) -> FastAPI:
     """App real (JWT y app key reales) con persistencia en memoria y hasher rápido; no requiere BD."""
     app = create_app(settings)
@@ -49,6 +87,9 @@ def app(
     app.dependency_overrides[get_password_hasher] = FakePasswordHasher
     app.dependency_overrides[get_sync_store] = lambda: sync_store
     app.dependency_overrides[get_clock] = lambda: clock
+    app.dependency_overrides[get_space_repository] = lambda: spaces
+    app.dependency_overrides[get_device_repository] = lambda: devices
+    app.dependency_overrides[get_space_notifier] = lambda: notifier
     return app
 
 

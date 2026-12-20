@@ -67,7 +67,7 @@ class Rejected:
 
 @dataclass(frozen=True, slots=True)
 class ApplyResult:
-    """Lo que reporta el almacenamiento: `revision` es la revisión del usuario tras aplicar."""
+    """Lo que reporta el almacenamiento: `revision` es la revisión del espacio tras aplicar."""
 
     revision: int
     applied: int

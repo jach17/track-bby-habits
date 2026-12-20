@@ -7,11 +7,11 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.adapters.postgres.models import ActivityEntryRow, ActivityTypeRow, ReminderRow, UserRow
+from app.adapters.postgres.models import ActivityEntryRow, ActivityTypeRow, ReminderRow, SpaceRow
 from app.domain.sync import ActivityEntry, ActivityType, ApplyResult, Changes, Reminder, SyncBatch
 
 _CHUNK = 500  # filas por INSERT multi-valor
-_KEY = ("user_id", "id")
+_KEY = ("space_id", "id")
 
 _SyncTable = type[ActivityTypeRow] | type[ActivityEntryRow] | type[ReminderRow]
 
@@ -56,30 +56,30 @@ class SqlSyncStore:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def apply(self, user_id: UUID, batch: SyncBatch) -> ApplyResult:
+    async def apply(self, space_id: UUID, batch: SyncBatch) -> ApplyResult:
         if len(batch) == 0:
-            return ApplyResult(revision=await self._current_revision(user_id), applied=0)
+            return ApplyResult(revision=await self._current_revision(space_id), applied=0)
         try:
-            # Incrementar la revisión bloquea la fila del usuario: los push del mismo usuario se
+            # Incrementar la revisión bloquea la fila del espacio: los push de todos sus miembros se
             # serializan y las revisiones quedan confirmadas en orden (el pull no se salta filas).
             revision = await self._session.scalar(
-                update(UserRow)
-                .where(UserRow.id == user_id)
-                .values(sync_revision=UserRow.sync_revision + 1)
-                .returning(UserRow.sync_revision)
+                update(SpaceRow)
+                .where(SpaceRow.id == space_id)
+                .values(sync_revision=SpaceRow.sync_revision + 1)
+                .returning(SpaceRow.sync_revision)
             )
             if revision is None:
-                raise LookupError(f"Usuario {user_id} no existe")
+                raise LookupError(f"Espacio {space_id} no existe")
 
             applied = 0
             applied += await self._upsert(
-                ActivityTypeRow, [_type_row(t) for t in batch.activity_types], user_id, revision
+                ActivityTypeRow, [_type_row(t) for t in batch.activity_types], space_id, revision
             )
             applied += await self._upsert(
-                ActivityEntryRow, [_entry_row(e) for e in batch.entries], user_id, revision
+                ActivityEntryRow, [_entry_row(e) for e in batch.entries], space_id, revision
             )
             applied += await self._upsert(
-                ReminderRow, [_reminder_row(r) for r in batch.reminders], user_id, revision
+                ReminderRow, [_reminder_row(r) for r in batch.reminders], space_id, revision
             )
 
             if applied == 0:  # todo estaba obsoleto: no se consume una revisión
@@ -92,11 +92,11 @@ class SqlSyncStore:
             raise
 
     async def _upsert(
-        self, table: _SyncTable, rows: Sequence[dict[str, Any]], user_id: UUID, revision: int
+        self, table: _SyncTable, rows: Sequence[dict[str, Any]], space_id: UUID, revision: int
     ) -> int:
         applied = 0
         for chunk in batched(rows, _CHUNK):
-            values = [{**row, "user_id": user_id, "revision": revision} for row in chunk]
+            values = [{**row, "space_id": space_id, "revision": revision} for row in chunk]
             stmt = insert(table).values(values)
             columns = [c for c in values[0] if c not in _KEY]
             stmt = stmt.on_conflict_do_update(
@@ -108,13 +108,13 @@ class SqlSyncStore:
             applied += len((await self._session.execute(stmt)).all())
         return applied
 
-    async def changes_since(self, user_id: UUID, since: int, include_deleted: bool) -> Changes:
+    async def changes_since(self, space_id: UUID, since: int, include_deleted: bool) -> Changes:
         # La revisión se lee primero: si un push entra a la mitad, el siguiente pull lo vuelve a
         # traer (los upserts del cliente son idempotentes), en lugar de perderlo.
-        revision = await self._current_revision(user_id)
+        revision = await self._current_revision(space_id)
 
         async def fetch(table: _SyncTable) -> Sequence[Any]:
-            query = select(table).where(table.user_id == user_id, table.revision > since)
+            query = select(table).where(table.space_id == space_id, table.revision > since)
             if not include_deleted:
                 query = query.where(table.deleted.is_(False))
             return (await self._session.scalars(query.order_by(table.revision, table.id))).all()
@@ -162,5 +162,5 @@ class SqlSyncStore:
             ),
         )
 
-    async def _current_revision(self, user_id: UUID) -> int:
-        return await self._session.scalar(select(UserRow.sync_revision).where(UserRow.id == user_id)) or 0
+    async def _current_revision(self, space_id: UUID) -> int:
+        return await self._session.scalar(select(SpaceRow.sync_revision).where(SpaceRow.id == space_id)) or 0

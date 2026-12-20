@@ -1,4 +1,5 @@
 import { DomainError } from '../errors/domain-error';
+import { SpaceChangedError } from '../errors/space-changed-error';
 import { ActivityEntry } from '../models/activity-entry.model';
 import { ActivityType } from '../models/activity-type.model';
 import { Reminder } from '../models/reminder.model';
@@ -27,22 +28,46 @@ class InMemorySyncState extends SyncStateRepository {
 
 type AnyVersion = Versioned<ActivityType | ActivityEntry | Reminder>;
 
-/** Mismas reglas que el backend: gana el updated_at más reciente, revisión por usuario, since=0 sin lápidas. */
+interface SpaceData {
+  revision: number;
+  rows: Map<string, { kind: SyncKind; v: AnyVersion; rev: number }>;
+}
+
+/**
+ * Mismas reglas que el backend: gana el updated_at más reciente, revisión por espacio, since=0 sin lápidas
+ * y 409 (SpaceChangedError) si el dispositivo sube a un espacio que ya no es el activo de la cuenta.
+ */
 class FakeServer extends SyncRemote {
-  revision = 0;
+  /** Espacio activo de la cuenta (cambiarlo simula unirse a otro espacio o salir de él). */
+  active = 'space-1';
+  spaces = new Map<string, SpaceData>();
   pushes: SyncBatch[] = [];
-  rows = new Map<string, { kind: SyncKind; v: AnyVersion; rev: number }>();
   /** Permite simular algo que ocurre en el dispositivo mientras la petición está en vuelo. */
   beforePullResponse?: () => Promise<void>;
 
-  async push(batch: SyncBatch): Promise<PushOutcome> {
+  private get space(): SpaceData {
+    if (!this.spaces.has(this.active)) this.spaces.set(this.active, { revision: 0, rows: new Map() });
+    return this.spaces.get(this.active)!;
+  }
+
+  get revision() {
+    return this.space.revision;
+  }
+
+  get rows() {
+    return this.space.rows;
+  }
+
+  async push(batch: SyncBatch, spaceId: string | null): Promise<PushOutcome> {
+    if (spaceId !== null && spaceId !== this.active) throw new SpaceChangedError();
     this.pushes.push(batch);
+    const space = this.space;
     let applied = 0;
     const take = (kind: SyncKind, list: readonly AnyVersion[]) => {
       for (const v of list) {
-        const cur = this.rows.get(`${kind}:${v.id}`);
+        const cur = space.rows.get(`${kind}:${v.id}`);
         if (cur && v.updatedAt.getTime() <= cur.v.updatedAt.getTime()) continue;
-        this.rows.set(`${kind}:${v.id}`, { kind, v, rev: ++this.revision });
+        space.rows.set(`${kind}:${v.id}`, { kind, v, rev: ++space.revision });
         applied++;
       }
     };
@@ -55,9 +80,16 @@ class FakeServer extends SyncRemote {
 
   async pull(since: number): Promise<PulledChanges> {
     await this.beforePullResponse?.();
-    const rows = [...this.rows.values()].filter((r) => r.rev > since && (since > 0 || r.v.data !== null));
+    const space = this.space;
+    const rows = [...space.rows.values()].filter((r) => r.rev > since && (since > 0 || r.v.data !== null));
     const of = <T>(kind: SyncKind) => rows.filter((r) => r.kind === kind).map((r) => r.v as Versioned<T>);
-    return { revision: this.revision, types: of('type'), entries: of('entry'), reminders: of('reminder') };
+    return {
+      spaceId: this.active,
+      revision: space.revision,
+      types: of('type'),
+      entries: of('entry'),
+      reminders: of('reminder'),
+    };
   }
 
   live(kind: SyncKind): AnyVersion[] {
@@ -227,6 +259,66 @@ describe('SyncUseCase', () => {
   });
 });
 
+describe('SyncUseCase con espacios compartidos', () => {
+  async function sharedSpaceWith(server: FakeServer, clock: FixedClock, ids: string[]) {
+    // Otra cuenta ya tiene datos en el espacio compartido "space-2".
+    server.active = 'space-2';
+    const owner = device(server, clock);
+    owner.entries.items = ids.map((id) => entry(id, '2026-12-18T07:00:00Z'));
+    await owner.sync();
+    server.active = 'space-1';
+  }
+
+  it('al unirse a otro espacio con cambios pendientes, el 409 hace que se reemplacen los datos locales', async () => {
+    const { server, clock, tick } = setup();
+    await sharedSpaceWith(server, clock, ['compartido']);
+    const a = device(server, clock);
+    a.entries.items = [entry('personal', '2026-12-18T08:00:00Z')];
+    await a.sync();
+
+    tick();
+    a.entries.items = [...a.entries.items, entry('pendiente', '2026-12-18T09:00:00Z')];
+    server.active = 'space-2'; // la cuenta se unió desde este u otro teléfono
+    const r = await a.sync();
+
+    expect(r).toMatchObject({ spaceChanged: true, localChanged: true });
+    expect(a.entries.items.map((e) => e.id)).toEqual(['compartido']);
+    expect(a.state.value).toMatchObject({ spaceId: 'space-2' });
+    // Nada del espacio personal se coló en el compartido.
+    expect(server.live('entry').map((v) => v.id)).toEqual(['compartido']);
+  });
+
+  it('sin cambios pendientes lo detecta al bajar (space_id distinto) y al salir vuelve a los datos personales', async () => {
+    const { server, clock } = setup();
+    await sharedSpaceWith(server, clock, ['compartido']);
+    const a = device(server, clock);
+    a.entries.items = [entry('personal', '2026-12-18T08:00:00Z')];
+    await a.sync();
+
+    server.active = 'space-2';
+    expect((await a.sync()).spaceChanged).toBe(true);
+    expect(a.entries.items.map((e) => e.id)).toEqual(['compartido']);
+
+    server.active = 'space-1'; // salió del espacio compartido
+    await a.sync();
+    expect(a.entries.items.map((e) => e.id)).toEqual(['personal']);
+  });
+
+  it('una instalación anterior a los espacios adopta el espacio sin borrar nada', async () => {
+    const { server, clock } = setup();
+    const a = device(server, clock);
+    a.entries.items = [entry('e1', '2026-12-18T08:00:00Z')];
+    await a.sync();
+    const { spaceId: _drop, ...legacy } = a.state.value!;
+    a.state.value = legacy;
+
+    const r = await a.sync();
+    expect(r.spaceChanged).toBe(false);
+    expect(a.entries.items.map((e) => e.id)).toEqual(['e1']);
+    expect(a.state.value).toMatchObject({ spaceId: 'space-1' });
+  });
+});
+
 describe('PrepareAccountDataUseCase', () => {
   function build() {
     const { server, clock } = setup();
@@ -264,7 +356,7 @@ describe('PrepareAccountDataUseCase', () => {
 
     expect(await uc.execute('user-2')).toBe(true);
     expect([d.entries.items, d.reminders.items, d.types.items]).toEqual([[], [], []]);
-    expect(d.state.value).toEqual({ userId: 'user-2', revision: 0, fingerprints: {} });
+    expect(d.state.value).toEqual({ userId: 'user-2', spaceId: null, revision: 0, fingerprints: {} });
 
     // Tras recargar se vuelven a sembrar las categorías por defecto y se sincroniza con user-2.
     d.types.items = [BREAST, NAP];

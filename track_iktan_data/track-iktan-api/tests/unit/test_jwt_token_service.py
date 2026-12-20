@@ -13,7 +13,10 @@ SECRET = "s" * 48
 
 @pytest.fixture
 def user() -> User:
-    return User(id=uuid4(), email="ana@example.com", password_hash="h", created_at=datetime.now(UTC))
+    uid = uuid4()
+    return User(
+        id=uid, email="ana@example.com", password_hash="h", created_at=datetime.now(UTC), space_id=uid
+    )
 
 
 def service(**kw) -> JwtTokenService:
@@ -45,7 +48,9 @@ def test_token_signed_with_other_secret_is_rejected(user):
 
 def test_tampered_payload_is_rejected(user):
     header, payload, signature = service().issue(user).token.split(".")
-    other = service().issue(User(id=uuid4(), email="x@x.com", password_hash="h", created_at=user.created_at))
+    other = service().issue(
+        User(id=(o := uuid4()), email="x@x.com", password_hash="h", created_at=user.created_at, space_id=o)
+    )
     tampered = ".".join([header, other.token.split(".")[1], signature])
     with pytest.raises(InvalidToken):
         service().verify(tampered)

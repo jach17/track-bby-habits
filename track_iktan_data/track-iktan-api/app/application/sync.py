@@ -29,7 +29,7 @@ class PushChanges:
         self._store = store
         self._clock = clock
 
-    async def execute(self, user_id: UUID, batch: SyncBatch) -> PushResult:
+    async def execute(self, space_id: UUID, batch: SyncBatch) -> PushResult:
         now = self._clock.now()
         rejected: list[Rejected] = []
 
@@ -56,7 +56,7 @@ class PushChanges:
             entries=prepare(batch.entries, "entry", validate_entry),
             reminders=prepare(batch.reminders, "reminder", validate_reminder),
         )
-        result = await self._store.apply(user_id, clean)
+        result = await self._store.apply(space_id, clean)
         return PushResult(
             revision=result.revision,
             applied=result.applied,
@@ -69,6 +69,6 @@ class PullChanges:
     def __init__(self, store: SyncStore) -> None:
         self._store = store
 
-    async def execute(self, user_id: UUID, since: int) -> Changes:
+    async def execute(self, space_id: UUID, since: int) -> Changes:
         # Un dispositivo nuevo (since=0) no necesita lápidas: solo el estado vigente.
-        return await self._store.changes_since(user_id, since, include_deleted=since > 0)
+        return await self._store.changes_since(space_id, since, include_deleted=since > 0)

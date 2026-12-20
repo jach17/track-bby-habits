@@ -1,0 +1,23 @@
+.block {
+  padding: 8px max(16px, var(--ion-safe-area-left, 0px)) 16px;
+  border-bottom: 1px solid var(--ion-color-step-150, rgba(0, 0, 0, 0.08));
+
+  h2 { font-size: 17px; font-weight: 600; margin: 12px 0 8px; }
+}
+
+.hint { color: var(--ion-color-medium); font-size: 14px; margin: 0 0 12px; }
+.center { text-align: center; }
+
+.code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-align: center;
+  margin: 8px 0 4px;
+  user-select: all;
+}
+
+.members { margin-bottom: 12px; }
+.code-input { margin-bottom: 12px; --padding-start: 0; }
+.banner { margin: 8px 16px 0; border-radius: 8px; }

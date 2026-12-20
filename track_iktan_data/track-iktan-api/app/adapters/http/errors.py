@@ -8,12 +8,18 @@ from app.domain.errors import (
     InvalidToken,
     WeakPassword,
 )
+from app.domain.spaces import AlreadyInSpace, MemberNotFound, NotOwner, OwnerCannotLeave, SpaceChanged
 
 _STATUS: dict[type[DomainError], int] = {
     EmailAlreadyRegistered: status.HTTP_409_CONFLICT,
     WeakPassword: status.HTTP_422_UNPROCESSABLE_CONTENT,
     InvalidCredentials: status.HTTP_401_UNAUTHORIZED,
     InvalidToken: status.HTTP_401_UNAUTHORIZED,
+    SpaceChanged: status.HTTP_409_CONFLICT,
+    AlreadyInSpace: status.HTTP_409_CONFLICT,
+    OwnerCannotLeave: status.HTTP_409_CONFLICT,
+    NotOwner: status.HTTP_403_FORBIDDEN,
+    MemberNotFound: status.HTTP_404_NOT_FOUND,
 }
 
 

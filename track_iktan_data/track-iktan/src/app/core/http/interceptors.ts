@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 
+import { ConflictError } from '../../domain/errors/conflict-error';
 import { DomainError } from '../../domain/errors/domain-error';
 import { OfflineError } from '../../domain/errors/offline-error';
 import { API_CONFIG, isApiRequest } from './api-config';
@@ -46,5 +47,6 @@ export function toDomainError(err: unknown): unknown {
   if (err.status === 422) return new DomainError(typeof detail === 'string' ? detail : 'Revisa los datos ingresados.');
   if (err.status >= 500) return new OfflineError('El servidor no está disponible. Intenta más tarde.');
   if (err.status === 401 && typeof detail !== 'string') return new DomainError('Tu sesión expiró. Inicia sesión de nuevo.');
+  if (err.status === 409) return new ConflictError(typeof detail === 'string' ? detail : 'La operación entra en conflicto con datos actuales.');
   return new DomainError(typeof detail === 'string' ? detail : 'No se pudo completar la operación.');
 }

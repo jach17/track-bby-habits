@@ -4,6 +4,7 @@ import { AlertController } from '@ionic/angular/lazy';
 import { ActivityDialogs } from '../../services/activity-dialogs.service';
 import { ActivitiesStore, HistoryRow } from '../../state/activities.store';
 import { SessionStore } from '../../state/session.store';
+import { PushStore } from '../../state/push.store';
 import { SyncStore } from '../../state/sync.store';
 import { formatAgo, formatTotalDuration, sameDay } from '../../utils/format';
 import { summarizeDay, TypeSummary } from '../../utils/summary';
@@ -20,6 +21,7 @@ export class TodayPage implements OnInit, OnDestroy {
   readonly dialogs = inject(ActivityDialogs);
   private readonly session = inject(SessionStore);
   readonly sync = inject(SyncStore);
+  private readonly push = inject(PushStore);
   private readonly alerts = inject(AlertController);
 
   /** Se refresca cada 30 s para mantener los "hace X min" al día. */
@@ -82,7 +84,12 @@ export class TodayPage implements OnInit, OnDestroy {
       message,
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
-        { text: 'Cerrar sesión', role: 'destructive', handler: () => void this.session.logout() },
+        {
+          text: 'Cerrar sesión',
+          role: 'destructive',
+          // Este teléfono deja de recibir avisos de esta cuenta.
+          handler: () => void this.push.unregister().finally(() => this.session.logout()),
+        },
       ],
     });
     await alert.present();

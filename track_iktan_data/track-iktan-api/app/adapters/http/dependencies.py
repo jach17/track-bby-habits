@@ -1,20 +1,34 @@
 """Cableado puerto -> adaptador por petición. Los tests sustituyen estas funciones con
 `app.dependency_overrides`."""
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.postgres.space_repository import SqlDeviceTokenRepository, SqlSpaceRepository
 from app.adapters.postgres.sync_store import SqlSyncStore
 from app.adapters.postgres.user_repository import SqlUserRepository
 from app.application.auth import GetCurrentUser, LoginUser, RegisterUser
+from app.application.spaces import (
+    CreateInvite,
+    GetCurrentSpace,
+    JoinSpace,
+    LeaveSpace,
+    NotifySpaceChanged,
+    RegisterDevice,
+    RemoveMember,
+    UnregisterDevice,
+)
 from app.application.sync import PullChanges, PushChanges
 from app.domain.user import User
 from app.ports.clock import Clock
 from app.ports.security import AppKeyValidator, PasswordHasher, TokenService
+from app.ports.spaces import DeviceTokenRepository, SpaceRepository
 from app.ports.sync import SyncStore
 from app.ports.users import UserRepository
 
@@ -103,3 +117,73 @@ def get_push_changes(
 
 def get_pull_changes(store: Annotated[SyncStore, Depends(get_sync_store)]) -> PullChanges:
     return PullChanges(store)
+
+
+# ---- espacios compartidos y dispositivos ----
+
+
+def get_space_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> SpaceRepository:
+    return SqlSpaceRepository(session)
+
+
+def get_device_repository(session: Annotated[AsyncSession, Depends(get_session)]) -> DeviceTokenRepository:
+    return SqlDeviceTokenRepository(session)
+
+
+SpaceRepo = Annotated[SpaceRepository, Depends(get_space_repository)]
+DeviceRepo = Annotated[DeviceTokenRepository, Depends(get_device_repository)]
+AppClock = Annotated[Clock, Depends(get_clock)]
+
+
+def get_current_space(spaces: SpaceRepo) -> GetCurrentSpace:
+    return GetCurrentSpace(spaces)
+
+
+def get_create_invite(spaces: SpaceRepo, clock: AppClock) -> CreateInvite:
+    return CreateInvite(spaces, clock)
+
+
+def get_join_space(spaces: SpaceRepo, clock: AppClock) -> JoinSpace:
+    return JoinSpace(spaces, clock)
+
+
+def get_leave_space(spaces: SpaceRepo) -> LeaveSpace:
+    return LeaveSpace(spaces)
+
+
+def get_remove_member(spaces: SpaceRepo) -> RemoveMember:
+    return RemoveMember(spaces)
+
+
+def get_register_device(devices: DeviceRepo, clock: AppClock) -> RegisterDevice:
+    return RegisterDevice(devices, clock)
+
+
+def get_unregister_device(devices: DeviceRepo) -> UnregisterDevice:
+    return UnregisterDevice(devices)
+
+
+_log = logging.getLogger(__name__)
+
+
+class SpaceNotifier:
+    """Avisa por push a los dispositivos de un espacio. Corre como tarea en segundo plano, después de
+    responder, así que abre su propia sesión de BD y nunca propaga errores."""
+
+    def __init__(self, request: Request) -> None:
+        self._state = request.app.state
+
+    async def notify(self, space_id: UUID, exclude_token: str | None) -> None:
+        messenger = getattr(self._state, "push_messenger", None)
+        if messenger is None:
+            return
+        try:
+            async with self._state.sessionmaker() as session:
+                uc = NotifySpaceChanged(SqlDeviceTokenRepository(session), messenger)
+                await uc.execute(space_id, exclude_token)
+        except Exception:
+            _log.exception("No se pudo avisar por push al espacio %s", space_id)
+
+
+def get_space_notifier(request: Request) -> SpaceNotifier:
+    return SpaceNotifier(request)

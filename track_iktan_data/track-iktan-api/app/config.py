@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     jwt_expires_minutes: int = Field(default=60, gt=0)
     app_keys: Annotated[list[str], NoDecode] = []
     cors_origins: Annotated[list[str], NoDecode] = []
+    # JSON de la cuenta de servicio de Firebase en base64 (una línea). Vacío = sin avisos push.
+    firebase_service_account_b64: str = ""
 
     @field_validator("app_keys", "cors_origins", mode="before")
     @classmethod

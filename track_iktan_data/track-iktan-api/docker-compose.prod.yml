@@ -45,6 +45,8 @@ services:
       # uvicorn (--proxy-headers) solo confía en X-Forwarded-* de 127.0.0.1 por defecto, pero dentro del
       # contenedor nginx llega desde el gateway de Docker. Seguro porque el puerto solo escucha en localhost.
       FORWARDED_ALLOW_IPS: "*"
+      # Cuenta de servicio de Firebase (JSON en base64) para avisos push entre dispositivos. Vacío = sin push.
+      FIREBASE_SERVICE_ACCOUNT_B64: ${FIREBASE_SERVICE_ACCOUNT_B64:-}
     depends_on:
       migrations:
         condition: service_completed_successfully

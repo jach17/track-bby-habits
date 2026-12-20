@@ -25,7 +25,7 @@ export class PrepareAccountDataUseCase {
     await this.entries.replaceAll([]);
     await this.reminders.replaceAll([]);
     await this.types.replaceAll([]); // se vuelven a sembrar las categorías por defecto al recargar
-    await this.state.save({ userId, revision: 0, fingerprints: {} });
+    await this.state.save({ userId, spaceId: null, revision: 0, fingerprints: {} });
     return true;
   }
 }

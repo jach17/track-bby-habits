@@ -4,6 +4,7 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { ToastController } from '@ionic/angular/lazy';
 
 import { ActivitiesStore } from './presentation/state/activities.store';
+import { PushStore } from './presentation/state/push.store';
 import { SyncStore } from './presentation/state/sync.store';
 
 @Component({
@@ -15,6 +16,8 @@ import { SyncStore } from './presentation/state/sync.store';
 export class AppComponent implements OnInit, OnDestroy {
   private readonly store = inject(ActivitiesStore);
   private readonly sync = inject(SyncStore);
+  // Se instancia al arrancar: registra el dispositivo para avisos push en cuanto hay sesión.
+  private readonly push = inject(PushStore);
   private readonly toastCtrl = inject(ToastController);
   private resumeListener?: PluginListenerHandle;
 

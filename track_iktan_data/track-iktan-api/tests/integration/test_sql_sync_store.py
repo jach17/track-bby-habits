@@ -13,9 +13,11 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.postgres.database import create_engine, create_sessionmaker
-from app.adapters.postgres.models import UserRow
+from app.adapters.postgres.models import SpaceRow, UserRow
+from app.adapters.postgres.space_repository import SqlDeviceTokenRepository, SqlSpaceRepository
 from app.adapters.postgres.sync_store import SqlSyncStore
 from app.adapters.postgres.user_repository import SqlUserRepository
+from app.domain.spaces import Invite
 from app.domain.sync import ActivityEntry, ActivityType, Reminder, SyncBatch
 
 pytestmark = pytest.mark.integration
@@ -34,8 +36,9 @@ async def session() -> AsyncIterator[AsyncSession]:
     async with maker() as s:
         s.info["created"] = created
         yield s
-    async with maker() as s:  # limpieza: el CASCADE borra los datos sincronizados
+    async with maker() as s:  # limpieza: usuarios y luego sus espacios personales (CASCADE a los datos)
         await s.execute(delete(UserRow).where(UserRow.id.in_(created)))
+        await s.execute(delete(SpaceRow).where(SpaceRow.id.in_(created)))
         await s.commit()
     await engine.dispose()
 
@@ -116,3 +119,50 @@ async def test_large_batch_is_chunked(session):
 
     assert result.applied == 1200
     assert len((await SqlSyncStore(session).changes_since(user.id, 0, False)).entries) == 1200
+
+
+async def test_new_user_gets_personal_space(session):
+    user = await new_user(session)
+    assert user.space_id == user.id
+
+
+async def test_join_moves_user_and_invite_is_single_use(session):
+    ana, beto, carla = [await new_user(session) for _ in range(3)]
+    spaces = SqlSpaceRepository(session)
+    await spaces.add_invite(
+        Invite(code="TSTAB2", space_id=ana.id, created_by=ana.id, expires_at=T0 + timedelta(1))
+    )
+    with pytest.raises(KeyError):
+        await spaces.add_invite(Invite(code="TSTAB2", space_id=ana.id, created_by=ana.id, expires_at=T0))
+
+    assert await spaces.join(beto.id, "TSTAB2", ana.id, T0) is True
+    assert await spaces.join(carla.id, "TSTAB2", ana.id, T0) is False
+
+    members = await spaces.members(ana.id)
+    assert {m.user_id for m in members} == {ana.id, beto.id}
+    assert (await spaces.get_invite("TSTAB2")).used_by == beto.id
+
+    # Lo que sube Beto queda en el espacio de Ana; su espacio personal sigue intacto.
+    store = SqlSyncStore(session)
+    await store.apply(beto.id, SyncBatch(entries=(entry("personal-beto"),)))
+    await store.apply(ana.id, SyncBatch(entries=(entry("compartido"),)))
+    assert [e.id for e in (await store.changes_since(ana.id, 0, False)).entries] == ["compartido"]
+    assert [e.id for e in (await store.changes_since(beto.id, 0, False)).entries] == ["personal-beto"]
+
+    await spaces.set_space(beto.id, beto.id)
+    assert {m.user_id for m in await spaces.members(ana.id)} == {ana.id}
+
+
+async def test_device_tokens_by_space(session):
+    ana, beto = [await new_user(session) for _ in range(2)]
+    devices = SqlDeviceTokenRepository(session)
+    await devices.upsert("tok-ana", ana.id, "android", T0)
+    await devices.upsert("tok-beto", beto.id, "android", T0)
+    assert await devices.tokens_for_space(ana.id) == ["tok-ana"]
+
+    await SqlSpaceRepository(session).set_space(beto.id, ana.id)
+    assert sorted(await devices.tokens_for_space(ana.id)) == ["tok-ana", "tok-beto"]
+
+    await devices.upsert("tok-beto", ana.id, "android", T0)  # mismo teléfono, otra cuenta
+    await devices.delete(["tok-ana"])
+    assert await devices.tokens_for_space(ana.id) == ["tok-beto"]

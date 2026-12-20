@@ -119,5 +119,8 @@ async def test_users_do_not_see_each_other(client, auth):
     token = (await client.post("/auth/login", json=other)).json()["access_token"]
 
     res = await client.get("/sync/pull", headers={"Authorization": f"Bearer {token}"})
+    mine = (await client.get("/sync/pull", headers=auth)).json()
 
-    assert res.json() == {"revision": 0, "activity_types": [], "entries": [], "reminders": []}
+    body = res.json()
+    assert body.pop("space_id") != mine["space_id"]  # cada cuenta tiene su espacio personal
+    assert body == {"revision": 0, "activity_types": [], "entries": [], "reminders": []}

@@ -1,9 +1,10 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from app.domain.auth import AccessToken, TokenClaims
 from app.domain.errors import EmailAlreadyRegistered, InvalidToken
+from app.domain.spaces import Invite, Member
 from app.domain.sync import ApplyResult, Changes, SyncBatch, SyncRecord
 from app.domain.user import User
 
@@ -21,9 +22,81 @@ class InMemoryUserRepository:
     async def add(self, email: str, password_hash: str) -> User:
         if await self.get_by_email(email):
             raise EmailAlreadyRegistered()
-        user = User(id=uuid4(), email=email, password_hash=password_hash, created_at=datetime.now(UTC))
+        uid = uuid4()
+        user = User(
+            id=uid, email=email, password_hash=password_hash, created_at=datetime.now(UTC), space_id=uid
+        )
         self.items[user.id] = user
         return user
+
+
+@dataclass
+class InMemorySpaceRepository:
+    """Comparte los usuarios con InMemoryUserRepository (el espacio activo vive en User.space_id)."""
+
+    users: InMemoryUserRepository
+    invites: dict[str, Invite] = field(default_factory=dict)
+
+    async def members(self, space_id: UUID) -> list[Member]:
+        found = [
+            Member(user_id=u.id, email=u.email) for u in self.users.items.values() if u.space_id == space_id
+        ]
+        return sorted(found, key=lambda m: m.email)
+
+    async def add_invite(self, invite: Invite) -> None:
+        if invite.code in self.invites:
+            raise KeyError(invite.code)
+        self.invites[invite.code] = invite
+
+    async def get_invite(self, code: str) -> Invite | None:
+        return self.invites.get(code)
+
+    async def join(self, user_id: UUID, code: str, space_id: UUID, at: datetime) -> bool:
+        invite = self.invites[code]
+        if invite.used_by is not None:
+            return False
+        self.invites[code] = replace(invite, used_by=user_id)
+        await self.set_space(user_id, space_id)
+        return True
+
+    async def set_space(self, user_id: UUID, space_id: UUID) -> None:
+        self.users.items[user_id] = replace(self.users.items[user_id], space_id=space_id)
+
+
+@dataclass
+class InMemoryDeviceTokenRepository:
+    users: InMemoryUserRepository
+    tokens: dict[str, UUID] = field(default_factory=dict)
+
+    async def upsert(self, token: str, user_id: UUID, platform: str, at: datetime) -> None:
+        self.tokens[token] = user_id
+
+    async def delete(self, tokens: list[str]) -> None:
+        for t in tokens:
+            self.tokens.pop(t, None)
+
+    async def tokens_for_space(self, space_id: UUID) -> list[str]:
+        return [t for t, uid in self.tokens.items() if self.users.items[uid].space_id == space_id]
+
+
+@dataclass
+class FakeMessenger:
+    invalid: set[str] = field(default_factory=set)
+    sent: list[list[str]] = field(default_factory=list)
+
+    async def send_sync(self, tokens: list[str]) -> list[str]:
+        self.sent.append(tokens)
+        return [t for t in tokens if t in self.invalid]
+
+
+@dataclass
+class RecordingNotifier:
+    """Sustituye a SpaceNotifier en los tests HTTP: registra a qué espacio se avisó."""
+
+    calls: list[tuple[UUID, str | None]] = field(default_factory=list)
+
+    async def notify(self, space_id: UUID, exclude_token: str | None) -> None:
+        self.calls.append((space_id, exclude_token))
 
 
 class FakePasswordHasher:

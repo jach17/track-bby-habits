@@ -2,6 +2,9 @@
   <ion-toolbar color="primary">
     <ion-title>Seguimiento</ion-title>
     <ion-buttons slot="end">
+      <ion-button routerLink="/share" aria-label="Compartir con otra cuenta">
+        <ion-icon slot="icon-only" name="people-outline" />
+      </ion-button>
       <ion-button (click)="sync.syncNow()" [attr.aria-label]="syncLabel()" [title]="syncLabel()">
         <ion-icon slot="icon-only" [name]="syncIcon()" [class.spin]="sync.status() === 'syncing'" />
       </ion-button>

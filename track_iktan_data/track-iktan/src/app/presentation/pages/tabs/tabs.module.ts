@@ -13,6 +13,7 @@ import { HistoryPage } from '../history/history.page';
 import { PastActivityComponent } from '../history/past-activity.component';
 import { ReminderFormComponent } from '../reminders/reminder-form.component';
 import { RemindersPage } from '../reminders/reminders.page';
+import { SharePage } from '../share/share.page';
 import { TodayPage } from '../today/today.page';
 import { TabsPage } from './tabs.page';
 
@@ -29,6 +30,7 @@ import { TabsPage } from './tabs.page';
           { path: 'history', component: HistoryPage },
           { path: 'reminders', component: RemindersPage },
           { path: 'categories', component: CategoriesPage },
+          { path: 'share', component: SharePage },
           { path: '', redirectTo: 'today', pathMatch: 'full' },
         ],
       },
@@ -37,6 +39,7 @@ import { TabsPage } from './tabs.page';
   declarations: [
     TabsPage,
     TodayPage,
+    SharePage,
     HistoryPage,
     CategoriesPage,
     RemindersPage,

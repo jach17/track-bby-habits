@@ -1,4 +1,5 @@
 import { DomainError } from '../errors/domain-error';
+import { SpaceChangedError } from '../errors/space-changed-error';
 import { ActivityEntry } from '../models/activity-entry.model';
 import { ActivityType } from '../models/activity-type.model';
 import { Reminder } from '../models/reminder.model';
@@ -29,6 +30,10 @@ type Fingerprints = Record<string, string>;
  * también sube lo que escribieron el widget o las notificaciones (código nativo) sin pasar por la app.
  * Lo nuevo o modificado se sube con la hora actual; lo que ya no existe se sube como lápida.
  *
+ * Los datos pertenecen a un espacio (personal o compartido). Si la cuenta cambia de espacio, el servidor
+ * lo indica (409 al subir o un space_id distinto al bajar) y los datos locales se reemplazan por los del
+ * espacio nuevo; los del anterior se conservan en el servidor.
+ *
  * Orden: (1) solo la primera vez con una cuenta, bajar el estado del servidor, que gana sobre los registros
  * locales con el mismo id (p. ej. categorías por defecto); (2) subir cambios locales; (3) bajar cambios de
  * otros dispositivos desde la última revisión. Un registro que se modifica localmente mientras se sincroniza
@@ -45,6 +50,18 @@ export class SyncUseCase {
   ) {}
 
   async execute(userId: string): Promise<SyncReport & { rejectedDetail: PushOutcome['rejected'] }> {
+    try {
+      return await this.once(userId);
+    } catch (err) {
+      if (!(err instanceof SpaceChangedError)) throw err;
+      // La cuenta se unió a otro espacio o salió de él (desde este u otro dispositivo): los datos locales
+      // son del espacio anterior, que ya está en el servidor. Se reemplazan por los del espacio actual.
+      await this.resetLocal(userId);
+      return { ...(await this.once(userId)), localChanged: true, spaceChanged: true };
+    }
+  }
+
+  private async once(userId: string): Promise<SyncReport & { rejectedDetail: PushOutcome['rejected'] }> {
     const saved = await this.state.get();
     // Nunca se mezclan cuentas: PrepareAccountDataUseCase vacía el dispositivo antes de cambiar de dueño.
     if (saved?.userId && saved.userId !== userId) {
@@ -52,22 +69,25 @@ export class SyncUseCase {
     }
     const fps: Fingerprints = { ...(saved?.fingerprints ?? {}) };
     let revision = saved?.revision ?? 0;
+    let spaceId = saved?.spaceId ?? null;
     let pulled = 0;
     let localChanged = false;
+    const save = (rev: number) => this.state.save({ userId, spaceId, revision: rev, fingerprints: fps });
 
     if (revision === 0) {
       const initial = await this.remote.pull(0);
+      spaceId = this.checkSpace(spaceId, initial.spaceId);
       const r = await this.applyRemote(initial, fps, true);
       pulled += r.applied;
       localChanged ||= r.applied > 0;
       revision = initial.revision;
-      await this.state.save({ userId, revision, fingerprints: fps });
+      await save(revision);
     }
 
     let pushed = 0;
     const rejected: PushOutcome['rejected'][number][] = [];
     for (const chunk of chunks(this.diff(await this.readLocal(), fps, this.clock.now()))) {
-      const out = await this.remote.push(chunk);
+      const out = await this.remote.push(chunk, spaceId);
       pushed += out.applied;
       rejected.push(...out.rejected);
       // También los rechazados se dan por sincronizados: reintentarlos fallaría igual en cada sincronización.
@@ -75,16 +95,30 @@ export class SyncUseCase {
       markSynced('entry', chunk.entries, fps);
       markSynced('reminder', chunk.reminders, fps);
       // La revisión no avanza aquí: el pull siguiente debe traer lo que otros subieron antes que nosotros.
-      await this.state.save({ userId, revision, fingerprints: fps });
+      await save(revision);
     }
 
     const changes = await this.remote.pull(revision);
+    spaceId = this.checkSpace(spaceId, changes.spaceId);
     const r = await this.applyRemote(changes, fps, false);
     pulled += r.applied;
     localChanged ||= r.applied > 0;
-    await this.state.save({ userId, revision: changes.revision, fingerprints: fps });
+    await save(changes.revision);
 
-    return { pushed, pulled, rejected: rejected.length, rejectedDetail: rejected, localChanged };
+    return { pushed, pulled, rejected: rejected.length, rejectedDetail: rejected, localChanged, spaceChanged: false };
+  }
+
+  /** Adopta el espacio si aún no se conocía (instalaciones anteriores a los espacios); si cambió, lo avisa. */
+  private checkSpace(known: string | null, server: string): string {
+    if (known !== null && known !== server) throw new SpaceChangedError();
+    return server;
+  }
+
+  private async resetLocal(userId: string): Promise<void> {
+    await this.entries.replaceAll([]);
+    await this.reminders.replaceAll([]);
+    await this.types.replaceAll([]); // al recargar se siembran las categorías por defecto si el espacio no trae
+    await this.state.save({ userId, spaceId: null, revision: 0, fingerprints: {} });
   }
 
   /** Cuántos cambios locales aún no llegan al servidor (para avisar antes de cerrar sesión). */

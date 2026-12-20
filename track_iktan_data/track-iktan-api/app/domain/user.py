@@ -11,6 +11,8 @@ class User:
     email: str
     password_hash: str
     created_at: datetime
+    # Espacio activo cuyos datos sincroniza: el personal (mismo id que el usuario) o uno compartido.
+    space_id: UUID
 
 
 def normalize_email(email: str) -> str:

@@ -1,0 +1,86 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/today" text="" />
+    </ion-buttons>
+    <ion-title>Compartir</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="store.load().then(() => $any($event.target).complete())">
+    <ion-refresher-content />
+  </ion-refresher>
+
+  @if (store.error(); as error) {
+    <ion-item lines="none" color="danger" class="banner" button (click)="store.clearError()">
+      <ion-icon slot="start" name="alert-circle-outline" />
+      <ion-label class="ion-text-wrap">{{ error }}</ion-label>
+    </ion-item>
+  }
+
+  <section class="block">
+    @if (store.space(); as space) {
+      @if (space.isShared) {
+        <h2>Compartes los datos con</h2>
+        <ion-list lines="full" class="members">
+          @for (m of space.members; track m.userId) {
+            <ion-item>
+              <ion-icon slot="start" [name]="m.isOwner ? 'star-outline' : 'person-outline'" />
+              <ion-label>
+                <h3>{{ m.email }}</h3>
+                <p>{{ m.isOwner ? 'Dueño' : 'Miembro' }}{{ m.isMe ? ' · tú' : '' }}</p>
+              </ion-label>
+              @if (space.iAmOwner && !m.isMe) {
+                <ion-button slot="end" fill="clear" color="danger" (click)="confirmRemove(m)" [disabled]="store.busy()">Quitar</ion-button>
+              }
+            </ion-item>
+          }
+        </ion-list>
+        @if (!space.iAmOwner) {
+          <ion-button expand="block" fill="outline" color="medium" (click)="confirmLeave()" [disabled]="store.busy()">
+            Salir del espacio compartido
+          </ion-button>
+        }
+      } @else {
+        <h2>Tus datos son solo tuyos</h2>
+        <p class="hint">Invita a otra cuenta (por ejemplo, la de tu pareja) para que ambos vean y registren lo mismo desde sus teléfonos.</p>
+      }
+    } @else if (store.busy()) {
+      <div class="center"><ion-spinner /></div>
+    }
+  </section>
+
+  <section class="block">
+      <h2>Invitar a otra cuenta</h2>
+      @if (store.invite(); as invite) {
+        <p class="code" aria-label="Código de invitación">{{ invite.code }}</p>
+        <p class="hint center">Válido hasta {{ expiresLabel(invite.expiresAt) }} · un solo uso</p>
+        <ion-button expand="block" (click)="shareCode()">
+          <ion-icon slot="start" name="share-social-outline" />
+          Enviar código
+        </ion-button>
+      } @else {
+        <p class="hint">La otra persona inicia sesión con su cuenta y escribe el código en esta misma pantalla.</p>
+        <ion-button expand="block" (click)="store.createInvite()" [disabled]="store.busy()">Generar código</ion-button>
+      }
+  </section>
+
+  <section class="block">
+    <h2>Unirme con un código</h2>
+    <p class="hint">Si alguien te compartió un código, escríbelo para ver y registrar sus datos.</p>
+    <ion-item class="code-input" lines="full">
+      <ion-input
+        [(ngModel)]="code"
+        placeholder="Ej. K7P2QX"
+        autocapitalize="characters"
+        [maxlength]="12"
+        aria-label="Código de invitación"
+        (keyup.enter)="confirmJoin()"
+      />
+    </ion-item>
+    <ion-button expand="block" fill="outline" (click)="confirmJoin()" [disabled]="store.busy() || code.trim().length < 4">
+      Unirme
+    </ion-button>
+  </section>
+</ion-content>

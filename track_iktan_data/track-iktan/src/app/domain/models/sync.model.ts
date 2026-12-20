@@ -18,6 +18,8 @@ export interface SyncBatch {
 
 /** Cambios del servidor posteriores a una revisión. */
 export interface PulledChanges extends SyncBatch {
+  /** Espacio activo de la cuenta en el servidor; si cambia, los datos locales son de otro espacio. */
+  readonly spaceId: string;
   /** Revisión del usuario en el servidor; se manda como `since` en el siguiente pull. */
   readonly revision: number;
 }
@@ -35,6 +37,8 @@ export interface PushOutcome {
 export interface SyncState {
   /** Cuenta con la que se sincronizó; si cambia, se empieza de cero. */
   readonly userId: string | null;
+  /** Espacio (compartido o personal) al que pertenecen los datos locales; null = aún no se sabe. */
+  readonly spaceId?: string | null;
   /** 0 = nunca se ha sincronizado con esta cuenta. */
   readonly revision: number;
   /** `kind:id` -> huella del contenido tal como quedó sincronizado. */
@@ -47,4 +51,6 @@ export interface SyncReport {
   readonly rejected: number;
   /** true si se modificaron datos locales (hay que recargar la UI, el widget y las alarmas). */
   readonly localChanged: boolean;
+  /** true si la cuenta cambió de espacio y se reemplazaron los datos locales por los del nuevo. */
+  readonly spaceChanged: boolean;
 }

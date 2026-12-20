@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiConfig } from '../../core/http/api-config';
+import { ConflictError } from '../../domain/errors/conflict-error';
+import { SpaceChangedError } from '../../domain/errors/space-changed-error';
 import { ActivityEntry } from '../../domain/models/activity-entry.model';
 import { ActivityType } from '../../domain/models/activity-type.model';
 import { Reminder } from '../../domain/models/reminder.model';
@@ -45,6 +47,7 @@ interface PushResponse {
 }
 
 interface PullResponse {
+  space_id: string;
   revision: number;
   activity_types: ActivityTypeWire[];
   entries: EntryWire[];
@@ -61,17 +64,28 @@ export class HttpSyncRemote extends SyncRemote {
   constructor(
     private readonly http: HttpClient,
     private readonly config: ApiConfig,
+    /** Token FCM de este dispositivo: el servidor no le manda el aviso de sus propios cambios. */
+    private readonly deviceToken: () => string | null = () => null,
   ) {
     super();
   }
 
-  async push(batch: SyncBatch): Promise<PushOutcome> {
+  async push(batch: SyncBatch, spaceId: string | null): Promise<PushOutcome> {
     const body = {
+      ...(spaceId ? { space_id: spaceId } : {}),
       activity_types: batch.types.map((v) => typeToWire(v)),
       entries: batch.entries.map((v) => entryToWire(v)),
       reminders: batch.reminders.map((v) => reminderToWire(v)),
     };
-    const res = await firstValueFrom(this.http.post<PushResponse>(`${this.config.baseUrl}/sync/push`, body));
+    const token = this.deviceToken();
+    const headers: Record<string, string> = token ? { 'X-Device-Token': token } : {};
+    let res: PushResponse;
+    try {
+      res = await firstValueFrom(this.http.post<PushResponse>(`${this.config.baseUrl}/sync/push`, body, { headers }));
+    } catch (err) {
+      // 409 en /sync/push = la cuenta ya está en otro espacio.
+      throw err instanceof ConflictError ? new SpaceChangedError() : err;
+    }
     return {
       applied: res.applied,
       stale: res.stale,
@@ -84,6 +98,7 @@ export class HttpSyncRemote extends SyncRemote {
       this.http.get<PullResponse>(`${this.config.baseUrl}/sync/pull`, { params: { since } }),
     );
     return {
+      spaceId: res.space_id,
       revision: res.revision,
       types: res.activity_types.map(typeFromWire),
       entries: res.entries.map(entryFromWire),

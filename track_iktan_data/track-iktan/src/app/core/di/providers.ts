@@ -43,6 +43,12 @@ import { SyncRemote } from '../../domain/repositories/sync-remote.repository';
 import { SyncStateRepository } from '../../domain/repositories/sync-state.repository';
 import { SyncUseCase } from '../../domain/usecases/sync.usecase';
 import { PrepareAccountDataUseCase } from '../../domain/usecases/prepare-account-data.usecase';
+import { HttpDeviceRemote, HttpSpaceRemote } from '../../data/repositories/http-space.remote';
+import { DeviceRemote, SpaceRemote } from '../../domain/repositories/space-remote.repository';
+import {
+  CreateInviteUseCase, GetSpaceUseCase, JoinSpaceUseCase, LeaveSpaceUseCase, RemoveMemberUseCase,
+} from '../../domain/usecases/spaces.usecases';
+import { DeviceTokenHolder } from '../services/device-token.holder';
 import {
   LoginUseCase, LogoutUseCase, RegisterUseCase, RestoreSessionUseCase,
 } from '../../domain/usecases/auth.usecases';
@@ -99,6 +105,15 @@ export const APP_PROVIDERS: Provider[] = [
   { provide: LogoutUseCase, useFactory: () => new LogoutUseCase(inject(SessionRepository)) },
   { provide: RestoreSessionUseCase, useFactory: () => new RestoreSessionUseCase(inject(SessionRepository), inject(Clock)) },
 
+  // Espacios compartidos y avisos push
+  { provide: SpaceRemote, useFactory: () => withLogging(new HttpSpaceRemote(inject(HttpClient), inject(API_CONFIG)), 'SpaceRemote') },
+  { provide: DeviceRemote, useFactory: () => withLogging(new HttpDeviceRemote(inject(HttpClient), inject(API_CONFIG)), 'DeviceRemote') },
+  { provide: GetSpaceUseCase, useFactory: () => new GetSpaceUseCase(inject(SpaceRemote)) },
+  { provide: CreateInviteUseCase, useFactory: () => new CreateInviteUseCase(inject(SpaceRemote)) },
+  { provide: JoinSpaceUseCase, useFactory: () => new JoinSpaceUseCase(inject(SpaceRemote)) },
+  { provide: LeaveSpaceUseCase, useFactory: () => new LeaveSpaceUseCase(inject(SpaceRemote)) },
+  { provide: RemoveMemberUseCase, useFactory: () => new RemoveMemberUseCase(inject(SpaceRemote)) },
+
   // Sincronización con el backend
   {
     provide: PrepareAccountDataUseCase,
@@ -110,7 +125,13 @@ export const APP_PROVIDERS: Provider[] = [
         inject(SyncStateRepository),
       ),
   },
-  { provide: SyncRemote, useFactory: () => withLogging(new HttpSyncRemote(inject(HttpClient), inject(API_CONFIG)), 'SyncRemote') },
+  {
+    provide: SyncRemote,
+    useFactory: () => {
+      const holder = inject(DeviceTokenHolder);
+      return withLogging(new HttpSyncRemote(inject(HttpClient), inject(API_CONFIG), () => holder.token), 'SyncRemote');
+    },
+  },
   { provide: SyncStateRepository, useFactory: () => new PreferencesSyncStateRepository(inject(PreferencesDatasource)) },
   {
     provide: SyncUseCase,

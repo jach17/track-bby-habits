@@ -1,6 +1,7 @@
 """Contrato JSON de /sync. Las fechas deben llevar zona horaria (ISO-8601 con Z u offset)."""
 
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
@@ -115,6 +116,9 @@ class ReminderDto(BaseModel):
 
 
 class PushRequest(BaseModel):
+    # Espacio al que pertenecen los datos según el dispositivo. Si la cuenta ya cambió de espacio
+    # (se unió o salió desde otro teléfono), el push se rechaza con 409 para no mezclar datos.
+    space_id: UUID | None = None
     activity_types: list[ActivityTypeDto] = Field(default_factory=list, max_length=MAX_TYPES)
     entries: list[ActivityEntryDto] = Field(default_factory=list, max_length=MAX_ENTRIES)
     reminders: list[ReminderDto] = Field(default_factory=list, max_length=MAX_REMINDERS)
@@ -150,14 +154,16 @@ class PushResponse(BaseModel):
 
 
 class PullResponse(BaseModel):
+    space_id: UUID
     revision: int
     activity_types: list[ActivityTypeDto]
     entries: list[ActivityEntryDto]
     reminders: list[ReminderDto]
 
     @classmethod
-    def of(cls, c: d.Changes) -> "PullResponse":
+    def of(cls, space_id: UUID, c: d.Changes) -> "PullResponse":
         return cls(
+            space_id=space_id,
             revision=c.revision,
             activity_types=[ActivityTypeDto.of(t) for t in c.activity_types],
             entries=[ActivityEntryDto.of(e) for e in c.entries],

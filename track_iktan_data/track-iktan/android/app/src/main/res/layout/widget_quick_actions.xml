@@ -29,6 +29,8 @@
         android:textSize="12sp"
         android:visibility="gone" />
 
+    <!-- Hasta 10 acciones en filas de 3 (QuickStore.MAX_ACTIONS). Los huecos de la última fila quedan
+         invisibles para que todos los botones conserven el mismo ancho; slot_10 y slot_11 nunca se usan. -->
     <LinearLayout
         android:id="@+id/row_0"
         android:layout_width="match_parent"
@@ -53,6 +55,32 @@
         <Button android:id="@+id/slot_3" style="@style/WidgetButton" />
         <Button android:id="@+id/slot_4" style="@style/WidgetButton" />
         <Button android:id="@+id/slot_5" style="@style/WidgetButton" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_2"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="44dp"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/slot_6" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_7" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_8" style="@style/WidgetButton" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_3"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="44dp"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/slot_9" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_10" style="@style/WidgetButton" />
+        <Button android:id="@+id/slot_11" style="@style/WidgetButton" />
     </LinearLayout>
 
     <LinearLayout

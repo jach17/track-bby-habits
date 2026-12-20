@@ -39,6 +39,28 @@
 .tile-value { font-size: 24px; font-weight: 600; line-height: 1.2; }
 .tile-caption { font-size: 12px; opacity: 0.9; }
 
+.hero-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: calc(100% - 2 * max(20px, var(--ion-safe-area-left, 0px)));
+  margin: 12px max(20px, var(--ion-safe-area-left, 0px)) 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: start;
+  opacity: 0.95;
+  cursor: pointer;
+
+  ion-icon { flex: 0 0 auto; font-size: 16px; margin-top: 1px; }
+  strong { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+}
+
 .today-list { margin-bottom: 0; }
 
 .spin { animation: spin 1s linear infinite; }

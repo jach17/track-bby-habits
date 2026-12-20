@@ -33,8 +33,12 @@ public class QuickActionsWidget extends AppWidgetProvider {
 
     private static final int[] REMINDER_ROWS = { R.id.reminder_0, R.id.reminder_1, R.id.reminder_2 };
 
+    /** Filas de 3 botones; caben hasta QuickStore.MAX_ACTIONS (10) acciones. */
+    private static final int PER_ROW = 3;
+    private static final int[] ROWS = { R.id.row_0, R.id.row_1, R.id.row_2, R.id.row_3 };
     private static final int[] SLOTS = {
-        R.id.slot_0, R.id.slot_1, R.id.slot_2, R.id.slot_3, R.id.slot_4, R.id.slot_5
+        R.id.slot_0, R.id.slot_1, R.id.slot_2, R.id.slot_3, R.id.slot_4, R.id.slot_5,
+        R.id.slot_6, R.id.slot_7, R.id.slot_8, R.id.slot_9, R.id.slot_10, R.id.slot_11
     };
 
     @Override
@@ -119,14 +123,17 @@ public class QuickActionsWidget extends AppWidgetProvider {
         }
 
         views.setViewVisibility(R.id.widget_empty, actions.isEmpty() ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.row_0, actions.isEmpty() ? View.GONE : View.VISIBLE);
-        views.setViewVisibility(R.id.row_1, actions.size() > 3 ? View.VISIBLE : View.GONE);
+        // Solo las filas necesarias: 1 a 3 acciones = 1 fila, 4 a 6 = 2, 7 a 9 = 3, 10 = 4.
+        int rowsNeeded = (actions.size() + PER_ROW - 1) / PER_ROW;
+        for (int r = 0; r < ROWS.length; r++) {
+            views.setViewVisibility(ROWS[r], r < rowsNeeded ? View.VISIBLE : View.GONE);
+        }
 
         for (int i = 0; i < SLOTS.length; i++) {
             int slot = SLOTS[i];
             if (i >= actions.size()) {
-                // Los huecos de la última fila se ocultan, pero siguen ocupando espacio para alinear botones.
-                views.setViewVisibility(slot, i < 3 || actions.size() > 3 ? View.INVISIBLE : View.GONE);
+                // Huecos de la última fila: invisibles pero ocupando espacio, para que los botones se alineen.
+                views.setViewVisibility(slot, View.INVISIBLE);
                 continue;
             }
             QuickStore.Action a = actions.get(i);

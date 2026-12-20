@@ -36,18 +36,22 @@
         <item name="android:minHeight">0dp</item>
     </style>
 
+    <!-- Filas de recordatorio: el doble de alto que antes (~48dp, tamaño de toque recomendado) y más
+         separadas, para no marcar como hecho el recordatorio de al lado por error. -->
     <style name="WidgetReminder">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:gravity">center_vertical</item>
         <item name="android:background">@drawable/widget_reminder_bg</item>
         <item name="android:textColor">#2D2946</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:paddingStart">10dp</item>
-        <item name="android:paddingEnd">10dp</item>
-        <item name="android:paddingTop">4dp</item>
-        <item name="android:paddingBottom">4dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
     </style>
 </resources>

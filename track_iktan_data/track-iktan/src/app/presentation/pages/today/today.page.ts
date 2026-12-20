@@ -95,6 +95,11 @@ export class TodayPage implements OnInit, OnDestroy {
     await alert.present();
   }
 
+  /** La nota del resumen lleva a donde sí se registra. */
+  scrollToActions(): void {
+    document.getElementById('quick-actions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   tileValue(s: TypeSummary): string {
     return s.type.mode === 'span' ? (s.count > 0 ? formatTotalDuration(s.totalMs) : '0') : String(s.count);
   }

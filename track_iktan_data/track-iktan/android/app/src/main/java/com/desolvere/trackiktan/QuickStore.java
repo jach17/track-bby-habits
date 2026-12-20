@@ -27,7 +27,7 @@ import java.util.UUID;
  * un solo registro en curso por tipo) para poder operar con la app cerrada.
  */
 final class QuickStore {
-    static final int MAX_ACTIONS = 6;
+    static final int MAX_ACTIONS = 10;
 
     private static final String PREFS = "CapacitorStorage";
     private static final String KEY_TYPES = "activity_types";

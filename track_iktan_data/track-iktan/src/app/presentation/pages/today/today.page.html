@@ -1,4 +1,5 @@
-<ion-header>
+<!-- Sin borde/sombra: la barra y el resumen del día se ven como un solo bloque. -->
+<ion-header class="ion-no-border">
   <ion-toolbar color="primary">
     <ion-title>Seguimiento</ion-title>
     <ion-buttons slot="end">
@@ -27,6 +28,10 @@
         </div>
       }
     </div>
+    <button type="button" class="hero-note" (click)="scrollToActions()">
+      <ion-icon name="information-circle-outline" aria-hidden="true" />
+      <span>Este resumen es solo informativo. Para registrar o corregir, usa las <strong>Acciones rápidas</strong> de abajo.</span>
+    </button>
   </section>
 
   <div class="section-head">
@@ -46,7 +51,7 @@
     </ion-list>
   }
 
-  <h2 class="section-title">Acciones rápidas</h2>
+  <h2 class="section-title" id="quick-actions">Acciones rápidas</h2>
   <div class="quick-grid">
   @for (type of store.types(); track type.id) {
     <app-activity-card

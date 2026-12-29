@@ -69,7 +69,7 @@ export const APP_PROVIDERS: Provider[] = [
   // Servicios
   { provide: Clock, useFactory: () => new SystemClock() },
   { provide: IdGenerator, useFactory: () => new UuidGenerator() },
-  { provide: WidgetSync, useFactory: () => new CapacitorWidgetSync() },
+  { provide: WidgetSync, useFactory: () => new CapacitorWidgetSync(inject(API_CONFIG), inject(DeviceTokenHolder)) },
   { provide: ReminderScheduler, useFactory: () => new CapacitorReminderScheduler() },
   { provide: FileExporter, useFactory: () => new CapacitorFileExporter() },
 

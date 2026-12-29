@@ -28,6 +28,7 @@ public class ReminderDoneReceiver extends BroadcastReceiver {
 
         ReminderStore.Reminder before = ReminderStore.find(context, id);
         boolean ok = ReminderStore.markDone(context, id);
+        if (ok) NativePush.reminderChanged(context, id); // avisa a los demás sin esperar a abrir la app
 
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(id.hashCode());

@@ -62,6 +62,8 @@ public class QuickActionsWidget extends AppWidgetProvider {
 
         QuickStore.Result result = QuickStore.perform(context, typeId, option, QuickStore.Kind.valueOf(kind));
         Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show();
+        // Sube el registro al servidor ya, para que los demás dispositivos se enteren sin abrir la app.
+        if (result.ok) NativePush.entryChanged(app, result.entryId);
 
         // 1) Redibuja ya, con el contador actualizado y, si salió bien, el botón en verde con ✓.
         updateAll(app, result.ok ? typeId : null, option);

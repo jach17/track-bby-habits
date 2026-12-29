@@ -27,6 +27,18 @@
     </ion-list>
   }
 
+  @if (sound(); as name) {
+    <ion-list class="reminders settings" lines="none">
+      <ion-item button detail (click)="pickSound()">
+        <ion-icon slot="start" name="musical-notes-outline" aria-hidden="true" />
+        <ion-label>
+          <h3>Sonido al vencer</h3>
+          <p>{{ name }} · en este teléfono</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+  }
+
   <ion-fab slot="fixed" vertical="bottom" horizontal="end">
     <ion-fab-button (click)="dialogs.openReminderForm()" aria-label="Nuevo recordatorio">
       <ion-icon name="add" />

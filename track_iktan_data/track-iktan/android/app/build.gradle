@@ -63,6 +63,8 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
     // Para TrackMessagingService (misma versión que usa @capacitor/push-notifications).
     implementation "com.google.firebase:firebase-messaging:25.0.1"
+    // NativePush: sube lo registrado desde el widget aunque la app esté cerrada (espera red y reintenta).
+    implementation "androidx.work:work-runtime:2.10.0"
 }
 
 apply from: 'capacitor.build.gradle'

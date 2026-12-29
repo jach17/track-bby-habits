@@ -55,14 +55,21 @@ final class QuickStore {
         }
     }
 
-    /** Resultado de una acción: éxito + mensaje para el toast. */
+    /** Resultado de una acción: éxito + mensaje para el toast + registro afectado (para subirlo al servidor). */
     static final class Result {
         final boolean ok;
         final String message;
+        /** Id del registro creado o modificado; null si no hubo cambios. */
+        final String entryId;
 
         Result(boolean ok, String message) {
+            this(ok, message, null);
+        }
+
+        Result(boolean ok, String message, String entryId) {
             this.ok = ok;
             this.message = message;
+            this.entryId = entryId;
         }
     }
 
@@ -126,22 +133,26 @@ final class QuickStore {
             String now = iso(new Date());
 
             switch (kind) {
-                case LOG:
-                    entries.put(entry(typeId, option, now, now));
+                case LOG: {
+                    JSONObject e = entry(typeId, option, now, now);
+                    entries.put(e);
                     save(sp, entries);
-                    return new Result(true, name + (option != null ? " · " + option : "") + " registrado ✓");
-                case START:
+                    return new Result(true, name + (option != null ? " · " + option : "") + " registrado ✓", e.getString("id"));
+                }
+                case START: {
                     if (openIndex(entries, typeId) >= 0) return new Result(false, name + " ya está en curso");
-                    entries.put(entry(typeId, option, now, null));
+                    JSONObject e = entry(typeId, option, now, null);
+                    entries.put(e);
                     save(sp, entries);
-                    return new Result(true, name + " iniciada ✓");
+                    return new Result(true, name + " iniciada ✓", e.getString("id"));
+                }
                 case FINISH:
                     int open = openIndex(entries, typeId);
                     if (open < 0) return new Result(false, "No hay " + name + " en curso");
                     JSONObject e = entries.getJSONObject(open);
                     e.put("end", now);
                     save(sp, entries);
-                    return new Result(true, name + " finalizada · " + duration(e.optString("start"), now) + " ✓");
+                    return new Result(true, name + " finalizada · " + duration(e.optString("start"), now) + " ✓", e.getString("id"));
                 default:
                     return new Result(false, "");
             }

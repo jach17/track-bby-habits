@@ -5,18 +5,40 @@ import { ReminderScheduler } from '../../domain/services/reminder-scheduler';
 interface RemindersPlugin {
   sync(): Promise<void>;
   requestPermission(): Promise<{ granted: boolean }>;
+  getSound(): Promise<{ title: string }>;
+  pickSound(): Promise<{ title: string }>;
 }
 
-/** Plugin nativo definido en android/.../RemindersPlugin.java */
+/** Plugin nativo: android/.../RemindersPlugin.java · ios/App/App/NativePlugins.swift (solo `sync`) */
 const Reminders = registerPlugin<RemindersPlugin>('Reminders');
 
 export class CapacitorReminderScheduler extends ReminderScheduler {
+  /** Android: alarmas + widget. iOS: solo redibuja el widget. */
   async sync(): Promise<void> {
-    if (Capacitor.getPlatform() !== 'android') return;
+    if (!Capacitor.isNativePlatform()) return;
     try {
       await Reminders.sync();
     } catch (err) {
       console.debug('[reminders] no se pudo sincronizar', err);
+    }
+  }
+
+  async soundName(): Promise<string | null> {
+    if (Capacitor.getPlatform() !== 'android') return null;
+    try {
+      return (await Reminders.getSound()).title;
+    } catch {
+      return null;
+    }
+  }
+
+  async pickSound(): Promise<string | null> {
+    if (Capacitor.getPlatform() !== 'android') return null;
+    try {
+      return (await Reminders.pickSound()).title;
+    } catch (err) {
+      console.debug('[reminders] no se pudo elegir el sonido', err);
+      return null;
     }
   }
 

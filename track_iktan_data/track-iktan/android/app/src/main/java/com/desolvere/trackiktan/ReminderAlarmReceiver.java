@@ -1,13 +1,11 @@
 package com.desolvere.trackiktan;
 
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 
 import androidx.core.app.NotificationCompat;
 
@@ -35,17 +33,13 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
     static void show(Context context, String id, String name, long intervalMinutes) {
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Recordatorios", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Avisos cuando un recordatorio llega a su hora");
-            nm.createNotificationChannel(channel);
-        }
+        String channelId = ReminderSound.channel(context, nm); // con el sonido que eligió el usuario
 
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         PendingIntent open = launch == null ? null
             : PendingIntent.getActivity(context, id.hashCode(), launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        NotificationCompat.Builder b = new NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setColor(0xFF7C6BD6)
             .setContentTitle("⏰ " + name)
@@ -56,6 +50,7 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
             .setOnlyAlertOnce(true)
             .addAction(0, "Hecho", ReminderDoneReceiver.pending(context, id));
         if (open != null) b.setContentIntent(open);
+        ReminderSound.apply(context, b);
 
         try {
             nm.notify(id.hashCode(), b.build());
